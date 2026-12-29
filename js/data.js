@@ -63,6 +63,13 @@
       async ajukanPinjam(u, barang) {
         return cek(await sb.rpc("ajukan_pinjam", { p_barang: barang, p_peminjam: u.peminjam, p_npm: u.npm, p_kelas: u.kelas, p_kontak: u.kontak, p_keperluan: u.keperluan, p_tgl: u.tgl_pinjam, p_batas: u.batas }));
       },
+      async unggahSurat(kode, berkas) {
+        const { error } = await sb.storage.from("surat-izin").upload(kode, berkas, { contentType: berkas.type, upsert: false });
+        // Bila surat ternyata sudah tersimpan (misalnya koneksi putus setelah terkirim), itu bukan kegagalan.
+        if (error && !/already exists|duplicate/i.test(error.message)) throw error;
+      },
+      async daftarSurat(kode) { return kode.length ? cek(await sb.rpc("daftar_surat", { p_kode: kode })) : []; },
+      async tautanSurat(kode) { return cek(await sb.storage.from("surat-izin").createSignedUrl(kode, 600)).signedUrl; },
       async cekPinjam(kode) { return cek(await sb.rpc("cek_pinjam", { p_kode: kode })); },
       async ajukanRuang(u) {
         return cek(await sb.rpc("ajukan_ruang", { p_npm: u.npm, p_nama: u.nama, p_email: u.email, p_kontak: u.kontak, p_lab: u.lab_id, p_tanggal: u.tanggal, p_mulai: u.mulai, p_selesai: u.selesai, p_kegiatan: u.kegiatan, p_pengampu: u.pengampu }));
@@ -286,8 +293,11 @@
         const r = T.reservasi.find((x) => x.kode === kode.trim().toUpperCase()), a = r && T.jadwal.find((x) => x.id === r.jadwal_id);
         return a ? [{ ...salin(a), lab: T.lab.find((l) => l.id === a.lab_id).nama, alasan: a.catatan_kepala }] : [];
       },
+      async unggahSurat(kode, berkas) { T.surat = T.surat || {}; T.surat[kode] = berkas; },
+      async daftarSurat(kode) { return kode.filter((k) => T.surat?.[k]).map((k) => ({ kode: k, jenis: T.surat[k].type })); },
+      async tautanSurat(kode) { return URL.createObjectURL(T.surat[kode]); },
       async cekPinjam(kode) {
-        return T.pinjam.filter((p) => p.kode === kode.trim().toUpperCase()).map((p) => ({ ...salin(p), barang: barang(p.inventaris_id).nama }));
+        return T.pinjam.filter((p) => p.kode === kode.trim().toUpperCase()).map((p) => ({ ...salin(p), barang: barang(p.inventaris_id).nama, surat: !!T.surat?.[p.kode] }));
       },
       async cekKompensasi(npm) {
         return T.kompensasi_peserta.filter((p) => p.npm === npm.trim())

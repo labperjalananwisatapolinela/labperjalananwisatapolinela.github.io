@@ -289,8 +289,9 @@
       const aju = S.tab === "diajukan", aktif = S.tab === "dipinjam", t = hariIni();
       const [p, inv] = await Promise.all([D.ambil("pinjam", { sama: { status: S.tab === "riwayat" ? ["dikembalikan", "ditolak"] : S.tab }, urut: aktif ? ["batas"] : aju ? ["tgl_pinjam"] : ["-id"], batas: S.tab === "riwayat" ? 200 : 0 }), D.ambil("inventaris")]);
       const B = Object.fromEntries(inv.map((x) => [x.id, x]));
+      const surat = Object.fromEntries((await D.daftarSurat([...new Set(p.map((x) => x.kode).filter(Boolean))])).map((x) => [x.kode, x.jenis || "application/pdf"]));
       const telat = p.filter((x) => aktif && x.batas < t).length;
-      const orang = (x) => h`${x.peminjam}<small>${[x.npm, x.kelas, x.kontak].filter(Boolean).join(", ")}</small>${x.keperluan && h`<small>${x.keperluan}</small>`}`;
+      const orang = (x) => h`${x.peminjam}<small>${[x.npm, x.kelas, x.kontak].filter(Boolean).join(", ")}</small>${x.keperluan && h`<small>${x.keperluan}</small>`}${tombolSurat(x.kode, surat)}`;
       const cari = (x) => { const b = B[x.inventaris_id] || {}; return [x.peminjam, x.npm, x.kelas, x.kode, b.nama, b.kode].join(" ").toLowerCase(); };
       const grup = aju ? Object.values(p.reduce((o, x) => ((o[x.kode] = o[x.kode] || []).push(x), o), {})) : [];
       const cukup = (x) => B[x.inventaris_id] && tersedia(B[x.inventaris_id]) >= x.jumlah;
@@ -300,6 +301,7 @@
           <input type="search" data-u="cari" placeholder="Cari peminjam, NPM, atau barang" aria-label="Cari peminjaman" value="${S.cari}"></div>
         ${aju ? h`<div class="daftar">${grup.map((g) => { const x = g[0], bisa = g.filter(cukup);
           return h`<article class="kotak" data-cari="${g.map(cari).join(" ")}"><div><h3>${x.peminjam}</h3><p>${[x.npm, x.kelas, x.kontak].filter(Boolean).join(", ")}<br>${x.keperluan}<br><b>${tglPendek(x.tgl_pinjam)} sampai ${tglPendek(x.batas)}</b> <span class="redup">Kode ${x.kode}</span></p></div>
+          <div>${tombolSurat(x.kode, surat) || h`<p class="bentrok">Surat izin belum diunggah</p>`}</div>
           <ul class="tanggal-seri">${g.map((y) => { const b = B[y.inventaris_id] || {}; return h`<li><span><b>${y.jumlah} × ${b.nama}</b><br><span class="${cukup(y) ? "redup" : "bentrok"}">${b.kode}, ${cukup(y) ? "" : "stok kurang, "}tersedia ${tersedia(b)}</span></span>
             ${petugas() && h`<span class="aksi">${cukup(y) && h`<button class="kecil" data-a="setuju-pinjam" data-id="${y.id}">Setujui</button>`}<button class="kecil hapus" data-a="tolak-pinjam" data-id="${y.id}">Tolak</button></span>`}</li>`; })}</ul>
           ${petugas() && g.length > 1 && h`<div class="aksi">${bisa.length > 1 && h`<button data-a="setuju-pinjam" data-id="${bisa.map((y) => y.id).join()}">Setujui ${bisa.length} barang</button>`}<button class="hapus" data-a="tolak-pinjam" data-id="${g.map((y) => y.id).join()}">Tolak semua</button></div>`}</article>`; })}
@@ -345,6 +347,26 @@
     a.href = URL.createObjectURL(new Blob(["\ufeff" + baris.map((r) => r.map(sel).join(";")).join("\r\n")], { type: "text/csv" }));
     a.download = nama; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+
+  // Memeriksa surat izin. Foto dikecilkan supaya cepat terkirim dari HP.
+  async function siapkanSurat(file) {
+    if (!file || !file.size) throw new Error("Surat izin belum dipilih.");
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+      if (file.size > 3145728) throw new Error("Ukuran PDF lebih dari 3 MB. Kecilkan dulu, atau unggah foto suratnya.");
+      if (!(await file.slice(0, 1024).text()).includes("%PDF-")) throw new Error("File ini bukan PDF yang benar.");
+      return new Blob([file], { type: "application/pdf" });
+    }
+    let g;
+    try { g = await createImageBitmap(file); } catch { throw new Error("File tidak bisa dibaca. Pilih foto JPG atau PNG, atau PDF."); }
+    const skala = Math.min(1, 2000 / Math.max(g.width, g.height)), k = document.createElement("canvas");
+    k.width = Math.round(g.width * skala); k.height = Math.round(g.height * skala);
+    const c = k.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, k.width, k.height); c.drawImage(g, 0, 0, k.width, k.height);
+    const b = await new Promise((r) => k.toBlob(r, "image/jpeg", 0.85));
+    if (!b || b.size > 3145728) throw new Error("Foto terlalu besar. Coba foto ulang atau unggah PDF.");
+    return b;
+  }
+  const isianSurat = h`<label>Surat izin peminjaman<small>Foto surat (JPG, PNG) atau PDF, paling besar 3 MB</small><input type="file" name="surat" accept="image/jpeg,image/png,application/pdf,.pdf" required></label>`;
+  const tombolSurat = (kode, surat) => surat[kode] && h`<button class="kecil dua" data-a="lihat-surat" data-kode="${kode}" data-jenis="${surat[kode]}">Lihat surat izin</button>`;
 
   // ---------- Tindakan ----------
   const satu = async (tabel, id) => { const r = await D.ambil(tabel, { sama: { id } }); if (!r[0]) throw new Error("Data tidak ditemukan. Mungkin sudah dihapus."); return r[0]; };
@@ -456,13 +478,17 @@
         <div class="dua-kolom"><label>Kelas<input name="kelas" ${w} maxlength="50"></label><label>Nomor HP<input name="kontak" type="tel" ${w} minlength="8" maxlength="20"></label></div>
         <label>Keperluan<input name="keperluan" ${w} maxlength="300"></label>
         <div class="dua-kolom"><label>Tanggal pinjam<input type="date" name="tgl" required value="${hariIni()}"></label><label>Batas kembali<input type="date" name="batas" required value="${geser(hariIni(), 1)}"></label></div>
-        <p class="redup">${umum ? "Pengajuan diperiksa petugas lab. Nama, NPM, dan nomor HP hanya terlihat oleh staf lab." : "Untuk peminjaman langsung di lab. Catatan ini langsung disetujui atas nama Anda."}</p>`, async (f) => {
+        ${umum && isianSurat}
+        <p class="redup">${umum ? "Pengajuan diperiksa petugas lab. Nama, NPM, nomor HP, dan surat izin hanya terlihat oleh staf lab." : "Untuk peminjaman langsung di lab. Catatan ini langsung disetujui atas nama Anda."}</p>`, async (f) => {
         const u = { peminjam: wajib(f, "peminjam", "Nama peminjam"), npm: teks(f, "npm"), kelas: teks(f, "kelas"), kontak: teks(f, "kontak"), keperluan: teks(f, "keperluan"), tgl_pinjam: f.get("tgl"), batas: f.get("batas") };
         if (u.batas < u.tgl_pinjam) throw new Error("Batas kembali tidak boleh sebelum tanggal pinjam.");
         const n = f.getAll("jumlah"), daftar = f.getAll("barang").map((b, i) => ({ id: +b, jumlah: +n[i] }));
         if (umum) {
+          const surat = await siapkanSurat(f.get("surat"));
           const kode = await D.ajukanPinjam(u, daftar);
-          setTimeout(() => buka("Pengajuan terkirim", h`<p>Kode pengajuan Anda:</p><p class="kode">${kode}</p><p>Catat kode ini. Pakai di halaman Inventaris untuk mengecek apakah petugas sudah menyetujui.</p>`), 0);
+          let gagal = false;
+          try { await D.unggahSurat(kode, surat); } catch { gagal = true; }
+          setTimeout(() => buka("Pengajuan terkirim", h`<p>Kode pengajuan Anda:</p><p class="kode">${kode}</p><p>Catat kode ini. Pakai di halaman Inventaris untuk mengecek apakah petugas sudah menyetujui.</p>${gagal && h`<p class="salah">Pengajuan tersimpan, tetapi surat izinnya gagal terkirim.</p><p><button type="button" data-a="unggah" data-kode="${kode}">Unggah surat lagi</button></p>`}`), 0);
           return "";
         }
         await D.tambah("pinjam", daftar.map((x) => ({ ...u, inventaris_id: x.id, jumlah: x.jumlah }))); return "Peminjaman tercatat dan stok sudah dikurangi."; }, { tombol: umum ? "Kirim pengajuan" : "Simpan" });
@@ -470,6 +496,19 @@
         if (e.target.closest("[data-baris]") && $("#baris", f).children.length < 10) $("#baris", f).insertAdjacentHTML("beforeend", baris.s);
         if (e.target.closest("[data-buang]") && $("#baris", f).children.length > 1) e.target.closest(".baris-barang").remove();
       });
+    },
+    unggah(_, d) {
+      buka("Unggah surat izin", h`<p>Kode pengajuan <b>${d.kode}</b></p>${isianSurat}`, async (f) => {
+        const surat = await siapkanSurat(f.get("surat"));
+        try { await D.unggahSurat(d.kode, surat); } catch (e) {
+          throw /row-level security|policy/i.test(e.message) ? new Error("Pengajuan ini sudah diproses, jadi suratnya tidak bisa ditambahkan. Hubungi petugas lab.") : e;
+        }
+        return "Surat izin sudah terkirim.";
+      }, { tombol: "Unggah" });
+    },
+    async "lihat-surat"(_, d) {
+      const url = await D.tautanSurat(d.kode);
+      buka("Surat izin peminjaman", h`${d.jenis !== "application/pdf" && h`<img class="surat" src="${url}" alt="Surat izin peminjaman kode ${d.kode}">`}<p><a class="tombol" href="${url}" target="_blank" rel="noopener">${d.jenis === "application/pdf" ? "Buka PDF" : "Buka ukuran penuh"}</a></p><p class="redup">Tautan ini berlaku 10 menit.</p>`);
     },
     async "setuju-pinjam"(_, d) {
       const ids = d.id.split(",").map(Number); let ok = 0, galat;
@@ -607,7 +646,7 @@
       }
       if (jenis === "cek-pinjam") {
         const r = await D.cekPinjam(teks(f, "kode"));
-        pasang($("#hasil-cek"), r.length ? h`${r.map((p) => h`<p><b>${p.jumlah} × ${p.barang}</b>, ${tglPendek(p.tgl_pinjam)} sampai ${tglPendek(p.batas)}<br><span class="status ${{ dipinjam: "hijau", ditolak: "merah", diajukan: "kuning" }[p.status] || ""}">${{ diajukan: "Menunggu persetujuan petugas", dipinjam: "Disetujui", ditolak: "Ditolak", dikembalikan: "Sudah dikembalikan" }[p.status]}</span>${p.alasan_tolak && ". Alasan: " + p.alasan_tolak}</p>`)}` : h`<p>Kode ini tidak ditemukan. Periksa lagi penulisannya.</p>`);
+        pasang($("#hasil-cek"), r.length ? h`${r.map((p) => h`<p><b>${p.jumlah} × ${p.barang}</b>, ${tglPendek(p.tgl_pinjam)} sampai ${tglPendek(p.batas)}<br><span class="status ${{ dipinjam: "hijau", ditolak: "merah", diajukan: "kuning" }[p.status] || ""}">${{ diajukan: "Menunggu persetujuan petugas", dipinjam: "Disetujui", ditolak: "Ditolak", dikembalikan: "Sudah dikembalikan" }[p.status]}</span>${p.alasan_tolak && ". Alasan: " + p.alasan_tolak}</p>`)}${r[0].status === "diajukan" && (r[0].surat ? h`<p>Surat izin sudah diterima.</p>` : h`<p class="bentrok">Surat izin belum diunggah.</p><p><button type="button" data-a="unggah" data-kode="${teks(f, "kode").toUpperCase()}">Unggah surat izin</button></p>`)}` : h`<p>Kode ini tidak ditemukan. Periksa lagi penulisannya.</p>`);
       }
       if (jenis === "cek") {
         const r = await D.cekKompensasi(teks(f, "npm"));
