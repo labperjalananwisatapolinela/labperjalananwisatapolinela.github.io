@@ -14,7 +14,9 @@ Selama `js/config.js` masih kosong, website berjalan dalam **mode contoh** denga
 | Lihat jadwal yang disetujui, stok barang, pemberitahuan kompensasi | Ya | Ya | Ya |
 | Cek kompensasi sendiri dengan NPM | Ya | Lewat daftar peserta | Lewat daftar peserta |
 | Mengajukan atau mengubah jadwal | | Ya, perlu disetujui | Ya, langsung tampil |
-| Menyetujui atau menolak jadwal | | | Ya |
+| Mengajukan reservasi ruang dan mengecek statusnya dengan kode | Ya, mahasiswa aktif | | |
+| Menyetujui atau menolak reservasi ruang mahasiswa | | Ya | Ya |
+| Menyetujui atau menolak jadwal yang diajukan petugas | | | Ya |
 | Menghapus jadwal yang sudah disetujui | | | Ya |
 | Mengajukan peminjaman barang dan mengecek statusnya dengan kode | Ya | | |
 | Menyetujui atau menolak peminjaman, menerima pengembalian | | Ya | |
@@ -37,7 +39,7 @@ Nama menu di Supabase dan GitHub bisa sedikit berbeda karena sering diperbarui.
 ### A. Database (Supabase)
 
 1. Daftar di https://supabase.com dan buat proyek baru dengan paket Free. Pilih wilayah Singapore. Simpan kata sandi databasenya.
-2. Buka **SQL Editor**, tempel seluruh isi `database/1-buat-tabel.sql`, lalu klik **Run**. Ulangi untuk `database/3-penilaian-layanan.sql`, `database/4-mahasiswa.sql`, lalu `database/5-email-penilai.sql`.
+2. Buka **SQL Editor**, tempel seluruh isi `database/1-buat-tabel.sql`, lalu klik **Run**. Ulangi untuk `database/3-penilaian-layanan.sql`, `database/4-mahasiswa.sql`, `database/5-email-penilai.sql`, lalu `database/6-reservasi-ruang.sql`.
 3. Buka **Authentication > Users > Add user > Create new user**. Buat 3 akun (1 kepala lab, 2 petugas) dan centang **Auto Confirm User**.
 4. Buka pengaturan **Authentication > Sign In / Providers**, lalu matikan **Allow new users to sign up** supaya orang lain tidak bisa mendaftar.
 5. Buka `database/2-daftarkan-staf.sql`, ganti email dan nama sesuai akun tadi, tempel di **SQL Editor**, lalu klik **Run**. Hasilnya harus menampilkan 3 orang.
