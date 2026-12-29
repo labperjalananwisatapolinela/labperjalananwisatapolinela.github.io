@@ -100,12 +100,29 @@
       if (t === token) pasang(isi, h`<h1>Data belum bisa dimuat</h1><p class="salah">${pesan(e)}</p><p><button data-a="ulang">Coba lagi</button></p>`);
     }
   }
-  function pergi(r) {
+  function tampilkan(r) {
     rute = r; S.cari = "";
-    try { if (location.hash !== "#/" + r) location.hash = "#/" + r; } catch {}
     gambar().then(() => { window.scrollTo(0, 0); isi.focus({ preventScroll: true }); });
   }
-  window.addEventListener("hashchange", () => { const r = location.hash.slice(2); if (location.hash.startsWith("#/") && r !== rute) pergi(r); });
+  // Riwayat browser dijaga hanya dua tingkat: halaman utama, lalu fitur yang sedang dibuka.
+  // Jadi tombol back dari fitur mana pun langsung ke halaman utama.
+  function pergi(r) {
+    try {
+      if (r === "beranda" && history.state?.fitur) return history.back();
+      if (r === "beranda" || history.state?.fitur) history.replaceState(r === "beranda" ? null : { fitur: true }, "", "#/" + r);
+      else history.pushState({ fitur: true }, "", "#/" + r);
+    } catch {}
+    tampilkan(r);
+  }
+  window.addEventListener("popstate", () => {
+    const r = location.hash.startsWith("#/") ? location.hash.slice(2) : "beranda";
+    if (dlg.open) {
+      // Back saat formulir terbuka cukup menutup formulirnya.
+      dlg.close();
+      if (r !== rute) { history.pushState({ fitur: true }, "", "#/" + rute); return; }
+    }
+    if (r !== rute) tampilkan(r);
+  });
 
   // ---------- Halaman ----------
   const kartuKompen = (k, p) => h`<article class="kotak kompen"><div class="tgl">${fmt(k.tanggal, { weekday: "long" })} <b>${fmt(k.tanggal, { day: "numeric" })}</b> ${fmt(k.tanggal, { month: "long", year: "numeric" })}</div>
@@ -611,6 +628,10 @@
       saya = await D.sesi(); await muatStaf(); LAB = await D.ambil("lab");
     } catch (e) { pasang(isi, h`<h1>Data belum bisa dimuat</h1><p class="salah">${pesan(e)}</p><p><button data-a="ulang">Coba lagi</button></p>`); return; }
     if (location.hash.startsWith("#/")) rute = location.hash.slice(2);
+    // Tautan langsung ke sebuah fitur tetap punya halaman utama di belakangnya.
+    if (rute !== "beranda" && !history.state?.fitur) try {
+      history.replaceState(null, "", "#/beranda"); history.pushState({ fitur: true }, "", "#/" + rute);
+    } catch {}
     await gambar();
   }
   mulai();
