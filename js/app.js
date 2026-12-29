@@ -277,9 +277,9 @@
         <div class="aksi">${!kepala() && h`<button data-a="pinjam">${saya ? "Catat peminjaman" : "Ajukan peminjaman"}</button>`}${saya && h`<button class="dua" data-a="barang">Tambah barang</button>`}</div></div>
         ${!saya && h`<section class="daftar"><form class="cek" data-f="cek-pinjam"><label>Cek status dengan kode pengajuan<input name="kode" autocomplete="off" required minlength="8" maxlength="12"></label><button>Cek</button></form><div id="hasil-cek" aria-live="polite"></div></section>`}
         <div class="saring"><input type="search" data-u="cari" placeholder="Cari nama atau kode" aria-label="Cari barang" value="${S.cari}"><select data-u="lab" aria-label="Pilih lab"><option value="0">Semua lab</option>${opsiLab(S.lab)}</select></div>
-        <div class="kotak gulir"><table class="susun"><thead><tr><th>Barang</th><th>Lab</th><th class="angka">Tersedia</th><th class="angka">Dipinjam</th><th class="angka">Rusak/hilang</th><th class="angka">Total</th>${saya && h`<th><span hidden>Aksi</span></th>`}</tr></thead><tbody>
+        <div class="kotak gulir"><table class="susun"><thead><tr><th>Barang</th><th>Lab</th><th class="angka">Tersedia</th><th class="angka">Dipinjam</th><th class="angka">Rusak berat/hilang</th><th class="angka">Total</th>${saya && h`<th><span hidden>Aksi</span></th>`}</tr></thead><tbody>
         ${b.map((x) => h`<tr data-cari="${(x.nama + " " + x.kode + " " + x.kategori).toLowerCase()}" data-lab="${x.lab_id}"><td><b>${x.nama}</b><small>${[x.kode, x.kategori, x.keterangan].filter(Boolean).join(", ")}</small></td><td>${namaLab(x.lab_id)}</td>
-          <td class="angka" data-l="Tersedia"><span class="status ${tersedia(x) > 0 ? "hijau" : "merah"}">${tersedia(x)}</span></td><td class="angka" data-l="Dipinjam">${x.dipinjam}</td><td class="angka" data-l="Rusak/hilang">${x.rusak}</td><td class="angka" data-l="Total">${x.jumlah}</td>
+          <td class="angka" data-l="Tersedia"><span class="status ${tersedia(x) > 0 ? "hijau" : "merah"}">${tersedia(x)}</span></td><td class="angka" data-l="Dipinjam">${x.dipinjam}</td><td class="angka" data-l="Rusak berat/hilang">${x.rusak}</td><td class="angka" data-l="Total">${x.jumlah}</td>
           ${saya && h`<td><div class="aksi"><button class="kecil dua" data-a="barang" data-id="${x.id}">Ubah</button><button class="kecil hapus" data-a="hapus-barang" data-id="${x.id}">Hapus</button></div></td>`}</tr>`)}</tbody></table>
         <p class="kosong" id="nihil" hidden>Tidak ada barang yang cocok.</p>${!b.length && h`<p class="kosong">Belum ada barang yang didata.</p>`}</div>`;
     },
@@ -310,7 +310,7 @@
           <td>${tglPendek(x.tgl_pinjam)}<small>Batas ${tglPendek(x.batas)}</small>${x.status !== "ditolak" && h`<small>Disetujui ${namaStaf(x.dicatat_oleh)}</small>`}</td>
           <td>${aktif ? (x.batas < t ? h`<span class="status merah">Terlambat</span>` : x.batas === t ? h`<span class="status kuning">Batas hari ini</span>` : h`<span class="status">Dipinjam</span>`)
             : x.status === "ditolak" ? h`<span class="status merah">Ditolak</span><small>Oleh ${namaStaf(x.dicatat_oleh)}</small><small>${x.alasan_tolak}</small>`
-            : h`<span class="status hijau">Kembali ${tglPendek(x.tgl_kembali)}</span>${x.jumlah_rusak > 0 && h`<small class="bentrok">${x.jumlah_rusak} rusak/hilang</small>`}<small>Diterima ${namaStaf(x.diterima_oleh)}</small>${x.catatan_kembali && h`<small>${x.catatan_kembali}</small>`}`}</td>
+            : h`<span class="status hijau">Kembali ${tglPendek(x.tgl_kembali)}</span>${x.jumlah_rusak > 0 && h`<small class="bentrok">${x.jumlah_rusak} rusak berat/hilang</small>`}<small>Diterima ${namaStaf(x.diterima_oleh)}</small>${x.catatan_kembali && h`<small>${x.catatan_kembali}</small>`}`}</td>
           ${petugas() && aktif && h`<td><div class="aksi"><button class="kecil" data-a="kembali" data-id="${x.id}">Terima kembali</button></div></td>`}</tr>`; })}</tbody></table>
         <p class="kosong" id="nihil" hidden>Tidak ada catatan yang cocok.</p>${!p.length && h`<p class="kosong">${aktif ? "Tidak ada barang yang sedang dipinjam." : "Belum ada riwayat."}</p>`}</div>`}`;
     },
@@ -438,7 +438,7 @@
       const b = id ? await satu("inventaris", id) : { kode: "", nama: "", lab_id: S.lab || 1, kategori: "", jumlah: 1, rusak: 0, keterangan: "" };
       buka(id ? "Ubah barang" : "Tambah barang", h`<div class="dua-kolom"><label>Nama barang<input name="nama" required value="${b.nama}"></label><label>Kode<input name="kode" required value="${b.kode}"></label></div>
         <div class="dua-kolom"><label>Lab<select name="lab">${opsiLab(b.lab_id)}</select></label><label>Kategori<input name="kategori" value="${b.kategori}"></label></div>
-        <div class="dua-kolom"><label>Jumlah total<input type="number" name="jumlah" min="0" required value="${b.jumlah}"></label><label>Rusak atau hilang<input type="number" name="rusak" min="0" required value="${b.rusak}"></label></div>
+        <div class="dua-kolom"><label>Jumlah total<input type="number" name="jumlah" min="0" required value="${b.jumlah}"></label><label>Rusak berat/hilang<input type="number" name="rusak" min="0" required value="${b.rusak}"></label></div>
         <label>Keterangan<input name="keterangan" value="${b.keterangan}"></label>`, async (f) => {
         const x = { nama: wajib(f, "nama", "Nama barang"), kode: wajib(f, "kode", "Kode"), lab_id: +f.get("lab"), kategori: teks(f, "kategori"), jumlah: +f.get("jumlah"), rusak: +f.get("rusak"), keterangan: teks(f, "keterangan") };
         id ? await D.ubah("inventaris", id, x) : await D.tambah("inventaris", [x]); return "Data barang tersimpan."; });
@@ -484,13 +484,13 @@
     },
     async kembali(id) {
       const p = await satu("pinjam", id), b = await satu("inventaris", p.inventaris_id);
-      buka("Terima pengembalian", h`<p><b>${p.jumlah} × ${b.nama}</b> dari ${p.peminjam}</p><div class="dua-kolom"><label>Tanggal kembali<input type="date" name="tgl" required value="${hariIni()}"></label><label>Jumlah rusak atau hilang<input type="number" name="rusak" min="0" max="${p.jumlah}" value="0" required></label></div><label>Catatan kondisi<textarea name="catatan"></textarea></label>`, async (f) => {
+      buka("Terima pengembalian", h`<p><b>${p.jumlah} × ${b.nama}</b> dari ${p.peminjam}</p><div class="dua-kolom"><label>Tanggal kembali<input type="date" name="tgl" required value="${hariIni()}"></label><label>Jumlah rusak berat/hilang<input type="number" name="rusak" min="0" max="${p.jumlah}" value="0" required></label></div><label>Catatan kondisi<small>Tulis di sini kalau hanya rusak ringan</small><textarea name="catatan"></textarea></label>`, async (f) => {
         await D.ubah("pinjam", id, { status: "dikembalikan", tgl_kembali: f.get("tgl"), jumlah_rusak: +f.get("rusak"), catatan_kembali: teks(f, "catatan") }); return "Barang diterima dan stok sudah diperbarui."; }, { tombol: "Terima barang" });
     },
     async unduh() {
       const [p, inv] = await Promise.all([D.ambil("pinjam", { urut: ["tgl_pinjam"] }), D.ambil("inventaris")]);
       const B = Object.fromEntries(inv.map((x) => [x.id, x]));
-      const kolom = ["Kode", "Barang", "Lab", "Jumlah", "Peminjam", "NPM", "Kelas", "Nomor HP", "Keperluan", "Tanggal pinjam", "Batas kembali", "Status", "Tanggal kembali", "Rusak/hilang", "Catatan", "Alasan ditolak", "Diputuskan oleh", "Diterima oleh", "Kode pengajuan"];
+      const kolom = ["Kode", "Barang", "Lab", "Jumlah", "Peminjam", "NPM", "Kelas", "Nomor HP", "Keperluan", "Tanggal pinjam", "Batas kembali", "Status", "Tanggal kembali", "Rusak berat/hilang", "Catatan", "Alasan ditolak", "Diputuskan oleh", "Diterima oleh", "Kode pengajuan"];
       const isiCsv = p.map((x) => { const b = B[x.inventaris_id] || {}; return [b.kode, b.nama, namaLab(b.lab_id), x.jumlah, x.peminjam, x.npm, x.kelas, x.kontak, x.keperluan, x.tgl_pinjam, x.batas, x.status, x.tgl_kembali, x.jumlah_rusak, x.catatan_kembali, x.alasan_tolak, x.dicatat_oleh && namaStaf(x.dicatat_oleh), x.diterima_oleh && namaStaf(x.diterima_oleh), x.kode]; });
       simpanCsv(`peminjaman-lab-${hariIni()}.csv`, [kolom, ...isiCsv]);
     },
