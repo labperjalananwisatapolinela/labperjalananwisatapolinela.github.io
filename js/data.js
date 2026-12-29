@@ -39,8 +39,8 @@
         while (hasil.length < batas) {
           let q = sb.from(tabel).select(staf ? "*" : KOLOM_PUBLIK[tabel] || "*");
           for (const [k, v] of Object.entries(o.sama || {})) q = Array.isArray(v) ? q.in(k, v) : q.eq(k, v);
-          if (o.dari) q = q.gte("tanggal", o.dari);
-          if (o.sampai) q = q.lte("tanggal", o.sampai);
+          if (o.dari) q = q.gte(o.kolomTanggal || "tanggal", o.dari);
+          if (o.sampai) q = q.lte(o.kolomTanggal || "tanggal", o.sampai);
           for (const u of o.urut || []) q = q.order(u.replace("-", ""), { ascending: u[0] !== "-" });
           if (tabel !== "staf") q = q.order("id");
           const n = Math.min(1000, batas - hasil.length);
@@ -68,7 +68,12 @@
         // Bila surat ternyata sudah tersimpan (misalnya koneksi putus setelah terkirim), itu bukan kegagalan.
         if (error && !/already exists|duplicate/i.test(error.message)) throw error;
       },
-      async daftarSurat(kode) { return kode.length ? cek(await sb.rpc("daftar_surat", { p_kode: kode })) : []; },
+      async daftarSurat(kode) {
+        const r = [];
+        for (let i = 0; i < kode.length; i += 500) r.push(...cek(await sb.rpc("daftar_surat", { p_kode: kode.slice(i, i + 500) })));
+        return r;
+      },
+      async unduhSurat(kode) { return cek(await sb.storage.from("surat-izin").download(kode)); },
       async tautanSurat(kode) { return cek(await sb.storage.from("surat-izin").createSignedUrl(kode, 600)).signedUrl; },
       async cekPinjam(kode) { return cek(await sb.rpc("cek_pinjam", { p_kode: kode })); },
       async ajukanRuang(u) {
@@ -185,7 +190,7 @@
       async ambil(tabel, o = {}) {
         let r = T[tabel].filter((b) =>
           Object.entries(o.sama || {}).every(([k, v]) => (Array.isArray(v) ? v.includes(b[k]) : b[k] === v)) &&
-          (!o.dari || b.tanggal >= o.dari) && (!o.sampai || b.tanggal <= o.sampai));
+          (!o.dari || b[o.kolomTanggal || "tanggal"] >= o.dari) && (!o.sampai || b[o.kolomTanggal || "tanggal"] <= o.sampai));
         if (tabel === "jadwal" && !staf) r = r.filter((b) => b.status === "disetujui");
         const urut = [...(o.urut || []), "id"];
         r.sort((a, b) => {
@@ -295,6 +300,7 @@
       },
       async unggahSurat(kode, berkas) { T.surat = T.surat || {}; T.surat[kode] = berkas; },
       async daftarSurat(kode) { return kode.filter((k) => T.surat?.[k]).map((k) => ({ kode: k, jenis: T.surat[k].type })); },
+      async unduhSurat(kode) { return T.surat[kode]; },
       async tautanSurat(kode) { return URL.createObjectURL(T.surat[kode]); },
       async cekPinjam(kode) {
         return T.pinjam.filter((p) => p.kode === kode.trim().toUpperCase()).map((p) => ({ ...salin(p), barang: barang(p.inventaris_id).nama, surat: !!T.surat?.[p.kode] }));

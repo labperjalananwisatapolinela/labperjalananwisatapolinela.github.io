@@ -296,7 +296,7 @@
       const grup = aju ? Object.values(p.reduce((o, x) => ((o[x.kode] = o[x.kode] || []).push(x), o), {})) : [];
       const cukup = (x) => B[x.inventaris_id] && tersedia(B[x.inventaris_id]) >= x.jumlah;
       return h`<div class="judul"><div><h1>${kepala() ? "Pantau peminjaman" : "Peminjaman barang"}</h1><p>${aju ? `${grup.length} pengajuan menunggu petugas` : aktif ? h`${p.length} catatan belum kembali${telat > 0 && h`, <b class="bentrok">${telat} terlambat</b>`}` : "200 catatan terakhir yang selesai atau ditolak"}</p></div>
-        <div class="aksi">${petugas() && h`<button data-a="pinjam">Catat peminjaman</button>`}<button class="dua" data-a="unduh">Unduh semua (CSV)</button></div></div>
+        <div class="aksi">${petugas() && h`<button data-a="pinjam">Catat peminjaman</button>`}<button class="dua" data-a="unduh">Unduh data (CSV)</button><button class="dua" data-a="unduh-semua-surat">Unduh semua surat</button></div></div>
         <div class="saring">${[["diajukan", "Pengajuan"], ["dipinjam", "Sedang dipinjam"], ["riwayat", "Riwayat"]].map(([n, j]) => h`<button class="dua" data-a="tab" data-n="${n}" aria-pressed="${S.tab === n}">${j}</button>`)}
           <input type="search" data-u="cari" placeholder="Cari peminjam, NPM, atau barang" aria-label="Cari peminjaman" value="${S.cari}"></div>
         ${aju ? h`<div class="daftar">${grup.map((g) => { const x = g[0], bisa = g.filter(cukup);
@@ -340,13 +340,17 @@
     },
   };
 
-  function simpanCsv(nama, baris) {
+  function isiCsvBlob(baris) {
     // Tanda petik di depan mencegah isian dijalankan sebagai rumus oleh Excel.
     const sel = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\ufeff" + baris.map((r) => r.map(sel).join(";")).join("\r\n")], { type: "text/csv" }));
-    a.download = nama; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return new Blob(["\ufeff" + baris.map((r) => r.map(sel).join(";")).join("\r\n")], { type: "text/csv" });
   }
+  function simpanBerkas(nama, blob) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = nama; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  const simpanCsv = (nama, baris) => simpanBerkas(nama, isiCsvBlob(baris));
 
   // Memeriksa surat izin. Foto dikecilkan supaya cepat terkirim dari HP.
   async function siapkanSurat(file) {
@@ -366,7 +370,8 @@
     return b;
   }
   const isianSurat = h`<label>Surat izin peminjaman<small>Foto surat (JPG, PNG) atau PDF, paling besar 3 MB</small><input type="file" name="surat" accept="image/jpeg,image/png,application/pdf,.pdf" required></label>`;
-  const tombolSurat = (kode, surat) => surat[kode] && h`<button class="kecil dua" data-a="lihat-surat" data-kode="${kode}" data-jenis="${surat[kode]}">Lihat surat izin</button>`;
+  const tombolSurat = (kode, surat) => surat[kode] && h`<button class="kecil dua" data-a="lihat-surat" data-kode="${kode}" data-jenis="${surat[kode]}">Lihat surat izin</button> <button class="kecil dua" data-a="unduh-surat" data-kode="${kode}" aria-label="Unduh surat izin ${kode}">Unduh</button>`;
+  const namaSurat = (p, jenis) => `${p.tgl_pinjam}_${p.peminjam.normalize("NFKD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "peminjam"}_${p.kode}.${{ "image/jpeg": "jpg", "image/png": "png" }[jenis] || "pdf"}`;
 
   // ---------- Tindakan ----------
   const satu = async (tabel, id) => { const r = await D.ambil(tabel, { sama: { id } }); if (!r[0]) throw new Error("Data tidak ditemukan. Mungkin sudah dihapus."); return r[0]; };
@@ -508,7 +513,48 @@
     },
     async "lihat-surat"(_, d) {
       const url = await D.tautanSurat(d.kode);
-      buka("Surat izin peminjaman", h`${d.jenis !== "application/pdf" && h`<img class="surat" src="${url}" alt="Surat izin peminjaman kode ${d.kode}">`}<p><a class="tombol" href="${url}" target="_blank" rel="noopener">${d.jenis === "application/pdf" ? "Buka PDF" : "Buka ukuran penuh"}</a></p><p class="redup">Tautan ini berlaku 10 menit.</p>`);
+      buka("Surat izin peminjaman", h`${d.jenis !== "application/pdf" && h`<img class="surat" src="${url}" alt="Surat izin peminjaman kode ${d.kode}">`}<p><a class="tombol" href="${url}" target="_blank" rel="noopener">${d.jenis === "application/pdf" ? "Buka PDF" : "Buka ukuran penuh"}</a> <button type="button" class="dua" data-a="unduh-surat" data-kode="${d.kode}">Unduh</button></p><p class="redup">Tautan ini berlaku 10 menit.</p>`);
+    },
+    async "unduh-surat"(_, d) {
+      const [p] = await D.ambil("pinjam", { sama: { kode: d.kode }, batas: 1 });
+      if (!p) throw new Error("Data tidak ditemukan. Mungkin sudah dihapus.");
+      const b = await D.unduhSurat(d.kode);
+      simpanBerkas(namaSurat(p, b.type), b);
+    },
+    "unduh-semua-surat"() {
+      // Bawaan: semester yang sedang berjalan.
+      const [tahun, jenis] = semester(hariIni()).split(" "), [y1, y2] = tahun.split("/");
+      const awal = jenis === "Ganjil" ? y1 + "-08-01" : y2 + "-02-01", akhir = jenis === "Ganjil" ? y2 + "-01-31" : y2 + "-07-31";
+      const f = buka("Unduh semua surat izin", h`<p>Semua surat izin digabung menjadi satu file ZIP, lengkap dengan daftarnya.</p>
+        <div class="dua-kolom"><label>Tanggal pinjam dari<input type="date" name="dari" required value="${awal}"></label><label>Sampai<input type="date" name="sampai" required value="${akhir}"></label></div><p id="maju" role="status" class="redup"></p>`, async (d) => {
+        const dari = d.get("dari"), sampai = d.get("sampai"), maju = $("#maju", f);
+        if (sampai < dari) throw new Error("Tanggal akhir tidak boleh sebelum tanggal awal.");
+        maju.textContent = "Mencari surat…";
+        try {
+          const [p, inv] = await Promise.all([D.ambil("pinjam", { dari, sampai, kolomTanggal: "tgl_pinjam", urut: ["tgl_pinjam"] }), D.ambil("inventaris")]);
+          const B = Object.fromEntries(inv.map((x) => [x.id, x.nama])), G = {};
+          p.forEach((x) => (G[x.kode] = G[x.kode] || []).push(x));
+          const s = (await D.daftarSurat(Object.keys(G))).sort((a, b) => (G[a.kode][0].tgl_pinjam + a.kode < G[b.kode][0].tgl_pinjam + b.kode ? -1 : 1));
+          if (!s.length) throw new Error("Tidak ada surat izin pada rentang tanggal ini.");
+          if (s.length > 300) throw new Error(`Ada ${s.length} surat. Paling banyak 300 surat sekali unduh, jadi persempit rentang tanggalnya.`);
+          const hasil = []; let mulai = 0, selesai = 0;
+          await Promise.all([1, 2, 3, 4].map(async () => {
+            while (mulai < s.length) {
+              const i = mulai++;
+              try { const b = await D.unduhSurat(s[i].kode); hasil[i] = { nama: namaSurat(G[s[i].kode][0], b.type), isi: new Uint8Array(await b.arrayBuffer()) }; } catch {}
+              maju.textContent = `Mengunduh ${++selesai} dari ${s.length} surat…`;
+            }
+          }));
+          const ada = hasil.filter(Boolean);
+          if (!ada.length) throw new Error("Surat gagal diunduh. Periksa internet Anda, lalu coba lagi.");
+          const csv = isiCsvBlob([["File surat", "Kode", "Tanggal pinjam", "Batas kembali", "Peminjam", "NPM", "Kelas", "Keperluan", "Barang", "Status"],
+            ...s.map((x, i) => { const g = G[x.kode], a = g[0]; return [hasil[i]?.nama || "GAGAL DIUNDUH", x.kode, a.tgl_pinjam, a.batas, a.peminjam, a.npm, a.kelas, a.keperluan, g.map((y) => `${y.jumlah} x ${B[y.inventaris_id]}`).join(", "), [...new Set(g.map((y) => y.status))].join(", ")]; })]);
+          ada.push({ nama: "daftar-surat.csv", isi: new Uint8Array(await csv.arrayBuffer()) });
+          simpanBerkas(`surat-izin_${dari}_sampai_${sampai}.zip`, window.buatZip(ada));
+          const gagal = s.length - ada.length + 1;
+          return gagal ? `${ada.length - 1} surat terunduh, ${gagal} gagal. Lihat daftar-surat.csv, lalu coba lagi.` : `${s.length} surat terunduh.`;
+        } finally { maju.textContent = ""; }
+      }, { tombol: "Unduh ZIP" });
     },
     async "setuju-pinjam"(_, d) {
       const ids = d.id.split(",").map(Number); let ok = 0, galat;
