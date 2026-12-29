@@ -137,38 +137,45 @@
           <span class="titik-titik">${a.slice(0, 6).map((x) => h`<i class="titik l${x.lab_id} ${x.status === "menunggu" ? "tunggu" : ""}"></i>`)}</span></button>`; })}</div></div>`;
   }
 
+  const waktu = (t) => new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(t)) + " WIB";
   const angka = (n) => Number(n).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const HAL = {
     async penilaian() {
       if (!saya) return h`<div class="judul"><div><h1>Penilaian layanan lab</h1><p>Semester ${semester(hariIni())}. Tiap mahasiswa menilai satu kali untuk masing-masing lab.</p></div></div>
         <form class="kotak nilai" data-f="nilai"><div class="dua-kolom atas"><label>NPM<input name="npm" inputmode="numeric" autocomplete="off" required minlength="5" maxlength="20"></label><label>Nama<input name="nama" autocomplete="name" required minlength="2" maxlength="150"></label></div>
-        <p class="redup">Tulis nama sesuai E-Kuliah. Penilaian ini tidak anonim: nama, NPM, kelas, nilai, dan saran Anda dapat dilihat kepala lab.</p>
+        <label>Email<small>Gunakan email Anda sendiri. Satu email hanya untuk satu NPM.</small><input name="email" type="email" autocomplete="email" required maxlength="150"></label>
+        <p class="redup">Tulis nama sesuai E-Kuliah. Penilaian ini tidak anonim: nama, NPM, kelas, email, waktu pengisian, nilai, dan saran Anda dapat dilihat kepala lab.</p>
         <fieldset><legend>Lab yang dinilai</legend><div class="pilihan lebar-2">${LAB.map((l) => h`<label><input type="radio" name="lab" value="${l.id}" required><span>${l.nama}</span></label>`)}</div></fieldset>
         ${ASPEK.map(([k, j]) => h`<fieldset><legend>${j}</legend><div class="pilihan">${NILAI.map((n, i) => h`<label><input type="radio" name="${k}" value="${i + 1}" required><span><b>${i + 1}</b>${n}</span></label>`)}</div></fieldset>`)}
         <label>Saran atau masukan<small>Boleh dikosongkan</small><textarea name="saran" maxlength="500"></textarea></label>
         <p class="salah" role="alert" hidden></p><p><button>Kirim penilaian</button></p></form>`;
       const [semua, ikut, mhs] = await Promise.all([D.ringkasanPenilaian(), D.partisipasiPenilaian(), D.ambil("mahasiswa")]);
       const kini = semester(hariIni()), pilihan = [...new Set([kini, ...semua.map((x) => x.semester)])].sort().reverse();
-      const r = semua.filter((x) => x.semester === S.periode), n = kepala() ? await D.ambil("penilaian", { sama: { semester: S.periode }, urut: ["-tanggal"] }) : [];
+      const total = S.periode === "semua";
+      const r = !total ? semua.filter((x) => x.semester === S.periode) : LAB.map((l) => {
+        const a = semua.filter((x) => x.lab_id === l.id), jumlah = a.reduce((t, x) => t + +x.jumlah, 0);
+        return { lab_id: l.id, jumlah, ...Object.fromEntries(ASPEK.map(([k]) => [k, a.reduce((t, x) => t + x[k] * x.jumlah, 0) / jumlah])) };
+      }).filter((x) => x.jumlah);
+      const n = kepala() ? await D.ambil("penilaian", { sama: total ? {} : { semester: S.periode }, urut: ["-diisi_pada"] }) : [];
       const M = Object.fromEntries(mhs.map((m) => [m.id, m])), aktif = mhs.filter((m) => m.aktif);
       const angkatan = [...new Set(aktif.map((m) => m.angkatan))].sort().reverse();
       return h`<div class="judul"><div><h1>Penilaian layanan lab</h1><p>Rata-rata skala 1 sampai 5</p></div>
-        <div class="aksi"><select data-u="periode" aria-label="Semester">${pilihan.map((v) => h`<option value="${v}" ${v === S.periode ? new Mentah("selected") : ""}>${v}</option>`)}</select>${kepala() && n.length > 0 && h`<button class="dua" data-a="unduh-nilai">Unduh (CSV)</button>`}</div></div>
+        <div class="aksi"><select data-u="periode" aria-label="Semester">${pilihan.map((v) => h`<option value="${v}" ${v === S.periode ? new Mentah("selected") : ""}>${v}</option>`)}<option value="semua" ${total ? new Mentah("selected") : ""}>Semua semester</option></select>${kepala() && n.length > 0 && h`<button class="dua" data-a="unduh-nilai">Unduh (CSV)</button>`}</div></div>
         ${r.length ? h`<div class="hasil">${r.map((x) => { const rata = ASPEK.reduce((a, [k]) => a + +x[k], 0) / ASPEK.length;
           return h`<section class="kotak l${x.lab_id}"><div class="skor"><h2>${namaLab(x.lab_id)}</h2><p><b>${angka(rata)}</b> ${NILAI[Math.min(4, Math.max(0, Math.round(rata) - 1))]}<br><span class="redup">${x.jumlah} penilaian</span></p></div>
-          ${ASPEK.map(([k, j]) => h`<div class="batang"><span>${j}</span><b>${angka(x[k])}</b><i><i style="width:${(+x[k] / 5) * 100}%"></i></i></div>`)}</section>`; })}</div>` : h`<p class="kosong">Belum ada penilaian pada semester ini.</p>`}
+          ${ASPEK.map(([k, j]) => h`<div class="batang"><span>${j}</span><b>${angka(x[k])}</b><i><i style="width:${(+x[k] / 5) * 100}%"></i></i></div>`)}</section>`; })}</div>` : h`<p class="kosong">Belum ada penilaian.</p>`}
         ${S.periode === kini && angkatan.length > 0 && h`<section class="daftar"><h2>Yang sudah menilai</h2><div class="ruang">${angkatan.map((g) => h`<p><span>Angkatan ${g}</span><b>${ikut.find((x) => x.semester === kini && x.angkatan === g)?.menilai || 0} dari ${aktif.filter((m) => m.angkatan === g).length} mahasiswa</b></p>`)}</div></section>`}
-        ${kepala() ? h`<section class="daftar"><h2>Rincian penilaian</h2>${n.length ? h`<div class="saring"><input type="search" data-u="cari" placeholder="Cari nama, NPM, atau saran" aria-label="Cari penilaian" value="${S.cari}"></div><div class="kotak gulir"><table class="susun"><thead><tr><th>Mahasiswa</th><th>Lab</th><th class="angka">Ruang</th><th class="angka">Alat</th><th class="angka">Petugas</th><th class="angka">Prosedur</th><th>Saran</th></tr></thead><tbody>
-          ${n.map((x) => { const m = M[x.mahasiswa_id] || { nama: "Tidak diketahui", npm: "", angkatan: "", kelas: "" }; return h`<tr data-cari="${[m.nama, m.npm, x.saran].join(" ").toLowerCase()}"><td><b>${m.nama}</b><small>${m.npm}, ${m.angkatan} ${m.kelas}</small></td><td>${namaLab(x.lab_id)}<small>${tglPendek(x.tanggal)}</small></td>
+        ${kepala() ? h`<section class="daftar"><h2>Riwayat penilaian</h2>${n.length ? h`<div class="saring"><input type="search" data-u="cari" placeholder="Cari nama, NPM, email, atau saran" aria-label="Cari penilaian" value="${S.cari}"></div><div class="kotak gulir"><table class="susun"><thead><tr><th>Mahasiswa</th><th>Lab</th><th class="angka">Ruang</th><th class="angka">Alat</th><th class="angka">Petugas</th><th class="angka">Prosedur</th><th>Saran</th></tr></thead><tbody>
+          ${n.map((x) => { const m = M[x.mahasiswa_id] || { nama: "Tidak diketahui", npm: "", angkatan: "", kelas: "" }; return h`<tr data-cari="${[m.nama, m.npm, x.email, x.saran].join(" ").toLowerCase()}"><td><b>${m.nama}</b><small>${m.npm}, ${m.angkatan} ${m.kelas}</small><small>${x.email}</small></td><td>${namaLab(x.lab_id)}<small>${waktu(x.diisi_pada)}</small>${total && h`<small>${x.semester}</small>`}</td>
           <td class="angka" data-l="Ruang">${x.ruang}</td><td class="angka" data-l="Alat">${x.peralatan}</td><td class="angka" data-l="Petugas">${x.petugas}</td><td class="angka" data-l="Prosedur">${x.prosedur}</td><td class="kolom-saran">${x.saran}</td></tr>`; })}</tbody></table><p class="kosong" id="nihil" hidden>Tidak ada yang cocok.</p></div>` : h`<p class="kosong">Belum ada penilaian.</p>`}</section>`
-          : h`<p class="redup">Nama penilai dan saran tertulis hanya dapat dibaca kepala lab.</p>`}`;
+          : h`<p class="redup">Riwayat penilai dan saran tertulis hanya dapat dibaca kepala lab.</p>`}`;
     },
 
     async mahasiswa() {
       const m = await D.ambil("mahasiswa", { urut: ["-angkatan", "kelas", "npm"] });
       const g = [...new Set(m.map((x) => x.angkatan))];
       if (S.angkatan && !g.includes(S.angkatan)) S.angkatan = 0;
-      return h`<div class="judul"><div><h1>Data mahasiswa</h1><p>Mahasiswa aktif di daftar ini dapat memberi penilaian layanan lab.</p></div>
+      return h`<div class="judul"><div><h1>Data mahasiswa</h1><p>Hanya mahasiswa aktif yang dapat memberi penilaian layanan lab.</p></div>
         <div class="aksi"><button data-a="impor">Impor dari Excel</button><button class="dua" data-a="mhs">Tambah satu</button></div></div>
         ${m.length > 0 && h`<div class="ruang">${g.map((x) => { const a = m.filter((y) => y.angkatan === x), n = a.filter((y) => y.aktif).length;
           return h`<p><span>Angkatan ${x}<br><span class="redup">${n} aktif dari ${a.length}</span></span><button class="kecil dua" data-a="status-angkatan" data-angkatan="${x}" data-n="${n ? "0" : "1"}">${n ? "Nonaktifkan" : "Aktifkan"}</button></p>`; })}</div>`}
@@ -458,14 +465,17 @@
       buka(`${aktif ? "Aktifkan" : "Nonaktifkan"} angkatan ${d.angkatan}?`, h`<p>${aktif ? "Semua mahasiswa angkatan ini dapat memberi penilaian lagi." : "Mahasiswa angkatan ini tidak bisa memberi penilaian lagi. Data dan penilaian lama tetap tersimpan, dan angkatan ini bisa diaktifkan kembali."}</p>`, async () => { await D.aktifkanAngkatan(+d.angkatan, aktif); return `Angkatan ${d.angkatan} ${aktif ? "diaktifkan" : "dinonaktifkan"}.`; }, { tombol: aktif ? "Aktifkan" : "Nonaktifkan" });
     },
     async impor() {
+      // Yang belum masuk kelas tidak aktif, dan menjadi aktif begitu daftar terbaru mencantumkan kelasnya.
+      const belum = (m) => /^belum masuk$/i.test(m.kelas);
+      const statusBaru = (m, l) => (belum(m) ? false : !l || belum(l) ? true : l.aktif);
       const lama = Object.fromEntries((await D.ambil("mahasiswa")).map((m) => [m.npm, m]));
       let data = [];
       const f = buka("Impor data mahasiswa", h`<label>File Excel (.xlsx) atau CSV<small>Harus ada kolom NPM dan Nama. Kolom Angkatan dan Kelas ikut dibaca bila ada.</small><input type="file" name="file" accept=".xlsx,.csv,.txt" required></label><div id="hasil-impor" aria-live="polite"></div>
-        <p class="redup">NPM yang sudah ada akan diperbarui, NPM baru akan ditambahkan. Tidak ada data yang dihapus.</p>`, async (d) => {
+        <p class="redup">NPM yang sudah ada akan diperbarui, NPM baru akan ditambahkan. Mahasiswa berketerangan "Belum masuk" kelas disimpan sebagai tidak aktif. Tidak ada data yang dihapus.</p>`, async (d) => {
         const pilih = d.getAll("angkatan").map(Number), baris = data.filter((m) => pilih.includes(m.angkatan));
         if (!data.length) throw new Error("Pilih file yang berisi kolom NPM dan Nama.");
         if (!baris.length) throw new Error("Centang minimal satu angkatan.");
-        await D.simpanMahasiswa(baris.map((m) => ({ ...m, aktif: lama[m.npm] ? lama[m.npm].aktif : true })));
+        await D.simpanMahasiswa(baris.map((m) => ({ ...m, aktif: statusBaru(m, lama[m.npm]) })));
         return `${baris.length} data mahasiswa tersimpan.`;
       }, { tombol: "Impor" });
       f.elements.file.addEventListener("change", async (e) => {
@@ -479,10 +489,10 @@
       });
     },
     async "unduh-nilai"() {
-      const [n, mhs] = await Promise.all([D.ambil("penilaian", { sama: { semester: S.periode }, urut: ["tanggal"] }), D.ambil("mahasiswa")]);
+      const [n, mhs] = await Promise.all([D.ambil("penilaian", { sama: S.periode === "semua" ? {} : { semester: S.periode }, urut: ["diisi_pada"] }), D.ambil("mahasiswa")]);
       const M = Object.fromEntries(mhs.map((m) => [m.id, m]));
-      simpanCsv(`penilaian-lab-${S.periode.replace(/[^0-9A-Za-z]+/g, "-")}.csv`, [["Tanggal", "Semester", "NPM", "Nama", "Angkatan", "Kelas", "Lab", ...ASPEK.map((x) => x[1]), "Saran"],
-        ...n.map((x) => { const m = M[x.mahasiswa_id] || {}; return [x.tanggal, x.semester, m.npm, m.nama, m.angkatan, m.kelas, namaLab(x.lab_id), ...ASPEK.map(([k]) => x[k]), x.saran]; })]);
+      simpanCsv(`penilaian-lab-${S.periode.replace(/[^0-9A-Za-z]+/g, "-")}.csv`, [["Waktu pengisian", "Semester", "Email", "NPM", "Nama", "Angkatan", "Kelas", "Lab", ...ASPEK.map((x) => x[1]), "Saran"],
+        ...n.map((x) => { const m = M[x.mahasiswa_id] || {}; return [waktu(x.diisi_pada), x.semester, x.email, m.npm, m.nama, m.angkatan, m.kelas, namaLab(x.lab_id), ...ASPEK.map(([k]) => x[k]), x.saran]; })]);
     },
 
     async kompen(id) {
@@ -542,7 +552,7 @@
       if (jenis === "masuk") { $(".salah", e.target).hidden = true; S.tab = ""; saya = await D.masuk(teks(f, "email"), f.get("sandi")); await muatStaf(); pergi(kepala() ? "pengajuan" : "beranda"); }
       if (jenis === "nilai") {
         $(".salah", e.target).hidden = true;
-        await D.beriPenilaian({ npm: teks(f, "npm"), nama: teks(f, "nama"), lab_id: +f.get("lab"), ...Object.fromEntries(ASPEK.map(([k]) => [k, +f.get(k)])), saran: teks(f, "saran") });
+        await D.beriPenilaian({ npm: teks(f, "npm"), nama: teks(f, "nama"), email: teks(f, "email"), lab_id: +f.get("lab"), ...Object.fromEntries(ASPEK.map(([k]) => [k, +f.get(k)])), saran: teks(f, "saran") });
         pasang(isi, h`<section class="kotak masuk"><h1>Terima kasih</h1><p>Penilaian Anda sudah kami terima dan dipakai untuk memperbaiki layanan lab.</p><p><a href="#/penilaian">Nilai lab lainnya</a></p><p><a href="#/beranda">Kembali ke halaman utama</a></p></section>`);
         window.scrollTo(0, 0); isi.focus({ preventScroll: true });
       }

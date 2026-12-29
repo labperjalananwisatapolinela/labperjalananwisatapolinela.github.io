@@ -65,7 +65,7 @@
       },
       async cekPinjam(kode) { return cek(await sb.rpc("cek_pinjam", { p_kode: kode })); },
       async beriPenilaian(n) {
-        cek(await sb.rpc("beri_penilaian", { p_npm: n.npm, p_nama: n.nama, p_lab: n.lab_id, p_ruang: n.ruang, p_peralatan: n.peralatan, p_petugas: n.petugas, p_prosedur: n.prosedur, p_saran: n.saran }));
+        cek(await sb.rpc("beri_penilaian", { p_npm: n.npm, p_nama: n.nama, p_email: n.email, p_lab: n.lab_id, p_ruang: n.ruang, p_peralatan: n.peralatan, p_petugas: n.petugas, p_prosedur: n.prosedur, p_saran: n.saran }));
       },
       async ringkasanPenilaian() { return cek(await sb.rpc("ringkasan_penilaian")); },
       async partisipasiPenilaian() { return cek(await sb.rpc("partisipasi_penilaian")); },
@@ -142,7 +142,7 @@
         { id: 2, mahasiswa_id: 3, lab_id: 1, ruang: 4, peralatan: 3, petugas: 4, prosedur: 4, saran: "Mohon headset ditambah.", tanggal: geser(h, -5) },
         { id: 3, mahasiswa_id: 5, lab_id: 1, ruang: 4, peralatan: 4, petugas: 5, prosedur: 3, saran: "", tanggal: geser(h, -12) },
         { id: 4, mahasiswa_id: 3, lab_id: 2, ruang: 3, peralatan: 4, petugas: 4, prosedur: 5, saran: "AC kurang dingin di siang hari.", tanggal: geser(h, -3) },
-      ].map((n) => ({ ...n, semester: semester(n.tanggal) })),
+      ].map((n) => ({ ...n, semester: semester(n.tanggal), email: `contoh${n.mahasiswa_id}@email.com`, diisi_pada: n.tanggal + "T03:15:00Z" })),
       kompensasi_peserta: [
         { id: 1, kompensasi_id: 1, npm: "24751001", nama: "Mahasiswa Contoh A", kelas: "PW 2A", jam: 4, status: "terdaftar" },
         { id: 2, kompensasi_id: 1, npm: "24751004", nama: "Mahasiswa Contoh D", kelas: "PW 2B", jam: 3, status: "terdaftar" },
@@ -238,12 +238,14 @@
         daftar.forEach((x) => T.pinjam.push({ ...u, id: id(), kode, inventaris_id: x.id, jumlah: x.jumlah, status: "diajukan", jumlah_rusak: 0, catatan_kembali: "", alasan_tolak: "" }));
         return kode;
       },
-      async beriPenilaian({ npm, nama, ...n }) {
+      async beriPenilaian({ npm, nama, email, ...n }) {
         const rapi = (x) => x.toLowerCase().replace(/[^a-z]+/g, " ").trim(), kata = rapi(nama).split(" ");
         const m = T.mahasiswa.find((x) => x.npm === npm && x.aktif && kata.some((k) => k.length > 2) && kata.every((k) => rapi(x.nama).split(" ").includes(k)));
         if (!m) throw new Error("NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi petugas lab.");
+        email = email.toLowerCase();
+        if (T.penilaian.some((x) => x.email === email && x.mahasiswa_id !== m.id)) throw new Error("Email ini sudah dipakai untuk penilaian dengan NPM lain. Gunakan email Anda sendiri.");
         if (T.penilaian.some((x) => x.mahasiswa_id === m.id && x.lab_id === n.lab_id && x.semester === semester(h))) throw new Error("Anda sudah menilai lab ini pada semester ini. Penilaian berikutnya dibuka semester depan.");
-        T.penilaian.push({ ...n, id: id(), mahasiswa_id: m.id, tanggal: h, semester: semester(h) });
+        T.penilaian.push({ ...n, id: id(), mahasiswa_id: m.id, email, diisi_pada: new Date().toISOString(), tanggal: h, semester: semester(h) });
       },
       async ringkasanPenilaian() {
         const g = {};
