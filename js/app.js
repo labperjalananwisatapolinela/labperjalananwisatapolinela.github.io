@@ -5,7 +5,7 @@
   const dlg = $("#dialog"), isi = $("#isi");
   let saya = null, LAB = [], STAF = {}, rute = "beranda", token = 0;
   const S = { minggu: null, lab: 0, cari: "", tab: "", tampil: "minggu", periode: semester(hariIni()), angkatan: 0, jenis: "" };
-  const ASPEK = [["ruang", "Kebersihan dan kenyamanan ruang"], ["peralatan", "Kelengkapan dan kondisi peralatan"], ["petugas", "Keramahan dan bantuan petugas"], ["prosedur", "Kemudahan jadwal dan peminjaman"]];
+  const ASPEK = [["ruang", "Kebersihan dan kenyamanan ruang"], ["peralatan", "Kelengkapan dan kondisi peralatan"], ["petugas", "Keramahan dan bantuan teknisi"], ["prosedur", "Kemudahan jadwal dan peminjaman"]];
   const NILAI = ["Sangat kurang", "Kurang", "Cukup", "Baik", "Sangat baik"];
 
   // ---------- Alat bantu ----------
@@ -212,9 +212,9 @@
           return h`<section class="kotak l${x.lab_id}"><div class="skor"><h2>${namaLab(x.lab_id)}</h2><p><b>${angka(rata)}</b> ${NILAI[Math.min(4, Math.max(0, Math.round(rata) - 1))]}<br><span class="redup">${x.jumlah} penilaian</span></p></div>
           ${ASPEK.map(([k, j]) => h`<div class="batang"><span>${j}</span><b>${angka(x[k])}</b><i><i style="width:${(+x[k] / 5) * 100}%"></i></i></div>`)}</section>`; })}</div>` : h`<p class="kosong">Belum ada penilaian.</p>`}
         ${S.periode === kini && angkatan.length > 0 && h`<section class="daftar"><h2>Yang sudah menilai</h2><div class="ruang">${angkatan.map((g) => h`<p><span>Angkatan ${g}</span><b>${ikut.find((x) => x.semester === kini && x.angkatan === g)?.menilai || 0} dari ${aktif.filter((m) => m.angkatan === g).length} mahasiswa</b></p>`)}</div></section>`}
-        ${kepala() ? h`<section class="daftar"><h2>Riwayat penilaian</h2>${n.length ? h`<div class="saring"><input type="search" data-u="cari" placeholder="Cari nama, NPM, email, atau saran" aria-label="Cari penilaian" value="${S.cari}"></div><div class="kotak gulir"><table class="susun"><thead><tr><th>Mahasiswa</th><th>Lab</th><th class="angka">Ruang</th><th class="angka">Alat</th><th class="angka">Petugas</th><th class="angka">Prosedur</th><th>Saran</th></tr></thead><tbody>
+        ${kepala() ? h`<section class="daftar"><h2>Riwayat penilaian</h2>${n.length ? h`<div class="saring"><input type="search" data-u="cari" placeholder="Cari nama, NPM, email, atau saran" aria-label="Cari penilaian" value="${S.cari}"></div><div class="kotak gulir"><table class="susun"><thead><tr><th>Mahasiswa</th><th>Lab</th><th class="angka">Ruang</th><th class="angka">Alat</th><th class="angka">Teknisi</th><th class="angka">Prosedur</th><th>Saran</th></tr></thead><tbody>
           ${n.map((x) => { const m = M[x.mahasiswa_id] || { nama: "Tidak diketahui", npm: "", angkatan: "", kelas: "" }; return h`<tr data-cari="${[m.nama, m.npm, x.email, x.saran].join(" ").toLowerCase()}"><td><b>${m.nama}</b><small>${m.npm}, ${m.angkatan} ${m.kelas}</small><small>${x.email}</small></td><td>${namaLab(x.lab_id)}<small>${waktu(x.diisi_pada)}</small>${total && h`<small>${x.semester}</small>`}</td>
-          <td class="angka" data-l="Ruang">${x.ruang}</td><td class="angka" data-l="Alat">${x.peralatan}</td><td class="angka" data-l="Petugas">${x.petugas}</td><td class="angka" data-l="Prosedur">${x.prosedur}</td><td class="kolom-saran">${x.saran}</td></tr>`; })}</tbody></table><p class="kosong" id="nihil" hidden>Tidak ada yang cocok.</p></div>` : h`<p class="kosong">Belum ada penilaian.</p>`}</section>`
+          <td class="angka" data-l="Ruang">${x.ruang}</td><td class="angka" data-l="Alat">${x.peralatan}</td><td class="angka" data-l="Teknisi">${x.petugas}</td><td class="angka" data-l="Prosedur">${x.prosedur}</td><td class="kolom-saran">${x.saran}</td></tr>`; })}</tbody></table><p class="kosong" id="nihil" hidden>Tidak ada yang cocok.</p></div>` : h`<p class="kosong">Belum ada penilaian.</p>`}</section>`
           : h`<p class="redup">Riwayat penilai dan saran tertulis hanya dapat dibaca kepala lab.</p>`}`;
     },
 
@@ -292,7 +292,7 @@
     async inventaris() {
       const b = await D.ambil("inventaris", { urut: ["nama"] }), G = perJenis(b);
       if (S.jenis && !G.some(([k]) => k === S.jenis)) S.jenis = "";
-      return h`<div class="judul"><div><h1>Inventaris &amp; Peminjaman Alat Lab</h1><p>${saya ? "Kelola data barang kedua lab." : "Ajukan peminjaman di sini, lalu ambil barang di lab setelah disetujui petugas."}</p></div>
+      return h`<div class="judul"><div><h1>Inventaris &amp; Peminjaman Alat Lab</h1><p>${saya ? "Kelola data barang kedua lab." : "Ajukan peminjaman di sini, lalu ambil barang di lab setelah disetujui teknisi."}</p></div>
         <div class="aksi">${!kepala() && h`<button data-a="pinjam">${saya ? "Catat peminjaman" : "Ajukan peminjaman"}</button>`}${saya && h`<button class="dua" data-a="barang">Tambah barang</button>`}</div></div>
         ${!saya && h`<section class="daftar"><form class="cek" data-f="cek-pinjam"><label>Cek status dengan kode pengajuan<input name="kode" autocomplete="off" required minlength="8" maxlength="12"></label><button>Cek</button></form><div id="hasil-cek" aria-live="polite"></div></section>`}
         <div class="saring"><input type="search" data-u="cari" placeholder="Cari nama atau kode" aria-label="Cari barang" value="${S.cari}"><select data-u="lab" aria-label="Pilih lab"><option value="0">Semua lab</option>${opsiLab(S.lab)}</select>
@@ -315,7 +315,7 @@
       const cari = (x) => { const b = B[x.inventaris_id] || {}; return [x.peminjam, x.npm, x.kelas, x.kode, b.nama, b.kode].join(" ").toLowerCase(); };
       const grup = aju ? Object.values(p.reduce((o, x) => ((o[x.kode] = o[x.kode] || []).push(x), o), {})) : [];
       const cukup = (x) => B[x.inventaris_id] && tersedia(B[x.inventaris_id]) >= x.jumlah;
-      return h`<div class="judul"><div><h1>${kepala() ? "Pantau peminjaman" : "Peminjaman barang"}</h1><p>${aju ? `${grup.length} pengajuan menunggu petugas` : aktif ? h`${p.length} catatan belum kembali${telat > 0 && h`, <b class="bentrok">${telat} terlambat</b>`}` : "200 catatan terakhir yang selesai atau ditolak"}</p></div>
+      return h`<div class="judul"><div><h1>${kepala() ? "Pantau peminjaman" : "Peminjaman barang"}</h1><p>${aju ? `${grup.length} pengajuan menunggu teknisi` : aktif ? h`${p.length} catatan belum kembali${telat > 0 && h`, <b class="bentrok">${telat} terlambat</b>`}` : "200 catatan terakhir yang selesai atau ditolak"}</p></div>
         <div class="aksi">${petugas() && h`<button data-a="pinjam">Catat peminjaman</button>`}<button class="dua" data-a="unduh">Unduh data (CSV)</button><button class="dua" data-a="unduh-semua-surat">Unduh semua surat</button></div></div>
         <div class="saring">${[["diajukan", "Pengajuan"], ["dipinjam", "Sedang dipinjam"], ["riwayat", "Riwayat"]].map(([n, j]) => h`<button class="dua" data-a="tab" data-n="${n}" aria-pressed="${S.tab === n}">${j}</button>`)}
           <input type="search" data-u="cari" placeholder="Cari peminjam, NPM, atau barang" aria-label="Cari peminjaman" value="${S.cari}"></div>
@@ -350,8 +350,8 @@
     },
 
     async masuk() {
-      return h`<section class="kotak masuk"><h1>Masuk staf lab</h1><p class="redup">Khusus kepala lab dan petugas. Mahasiswa dapat melihat jadwal tanpa masuk.</p>
-        ${D.contoh ? h`<button data-a="masuk-contoh" data-n="kepala">Coba sebagai kepala lab</button><button class="dua" data-a="masuk-contoh" data-n="petugas">Coba sebagai petugas</button>`
+      return h`<section class="kotak masuk"><h1>Masuk staf lab</h1><p class="redup">Khusus kepala lab dan teknisi. Mahasiswa dapat melihat jadwal tanpa masuk.</p>
+        ${D.contoh ? h`<button data-a="masuk-contoh" data-n="kepala">Coba sebagai kepala lab</button><button class="dua" data-a="masuk-contoh" data-n="petugas">Coba sebagai teknisi</button>`
           : h`<form data-f="masuk"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Kata sandi<input name="sandi" type="password" autocomplete="current-password" required></label><p class="salah" role="alert" hidden></p><button>Masuk</button></form>`}</section>`;
     },
 
@@ -453,7 +453,7 @@
         <label>Lab<select name="lab">${opsiLab(S.lab || 1)}</select></label>
         <div class="dua-kolom"><label>Tanggal<input type="date" name="tanggal" required min="${hariIni()}" max="${geser(hariIni(), 60)}" value="${t}"></label><label>Mulai<input type="time" name="mulai" required></label><label>Selesai<input type="time" name="selesai" required></label></div>
         <label>Kegiatan<input name="kegiatan" required minlength="3" maxlength="200"></label><label>Dosen penanggung jawab<input name="pengampu" required minlength="3" maxlength="100"></label>
-        <p class="redup">Reservasi berlaku setelah disetujui kepala lab atau petugas. Yang tampil di jadwal umum hanya kegiatan, kelas, dan dosen. NPM, nama, email, dan nomor HP hanya terlihat oleh staf lab.</p>`, async (f) => {
+        <p class="redup">Reservasi berlaku setelah disetujui kepala lab atau teknisi. Yang tampil di jadwal umum hanya kegiatan, kelas, dan dosen. NPM, nama, email, dan nomor HP hanya terlihat oleh staf lab.</p>`, async (f) => {
         const u = { npm: teks(f, "npm"), nama: teks(f, "nama"), email: teks(f, "email"), kontak: teks(f, "kontak"), lab_id: +f.get("lab"), tanggal: f.get("tanggal"), mulai: f.get("mulai"), selesai: f.get("selesai"), kegiatan: teks(f, "kegiatan"), pengampu: teks(f, "pengampu") };
         if (u.selesai <= u.mulai) throw new Error("Jam selesai harus setelah jam mulai.");
         const kode = await D.ajukanRuang(u);
@@ -477,7 +477,7 @@
     },
     tolak(_, d) {
       const ids = d.id.split(",").map(Number);
-      buka(ids.length > 1 ? `Tolak ${ids.length} jadwal` : "Tolak jadwal", h`<label>Alasan<small>${d.asal === "mahasiswa" ? "Terlihat oleh mahasiswa saat mengecek kode" : "Dibaca oleh petugas, tidak tampil untuk mahasiswa"}</small><textarea name="c" required></textarea></label>`, async (f) => {
+      buka(ids.length > 1 ? `Tolak ${ids.length} jadwal` : "Tolak jadwal", h`<label>Alasan<small>${d.asal === "mahasiswa" ? "Terlihat oleh mahasiswa saat mengecek kode" : "Dibaca oleh teknisi, tidak tampil untuk mahasiswa"}</small><textarea name="c" required></textarea></label>`, async (f) => {
         const c = wajib(f, "c", "Alasan"); for (const i of ids) await D.ubah("jadwal", i, { status: "ditolak", catatan_kepala: c }); return "Pengajuan ditolak."; }, { tombol: "Tolak", bahaya: true });
     },
     "hapus-jadwal": async (id) => { const a = await satu("jadwal", id); yakin("Hapus jadwal?", `${a.kegiatan}, ${tglPanjang(a.tanggal)}. Hanya tanggal ini yang dihapus dan tidak bisa dikembalikan.`, async () => { await D.hapus("jadwal", id); return "Jadwal dihapus."; }, "Hapus"); },
@@ -506,7 +506,7 @@
         <label>Keperluan<input name="keperluan" ${w} maxlength="300"></label>
         <div class="dua-kolom"><label>Tanggal pinjam<input type="date" name="tgl" required value="${hariIni()}"></label><label>Batas kembali<input type="date" name="batas" required value="${geser(hariIni(), 1)}"></label></div>
         ${umum && isianSurat}
-        <p class="redup">${umum ? "Pengajuan diperiksa petugas lab. Nama, NPM, nomor HP, dan surat izin hanya terlihat oleh staf lab." : "Untuk peminjaman langsung di lab. Catatan ini langsung disetujui atas nama Anda."}</p>`, async (f) => {
+        <p class="redup">${umum ? "Pengajuan diperiksa teknisi lab. Nama, NPM, nomor HP, dan surat izin hanya terlihat oleh staf lab." : "Untuk peminjaman langsung di lab. Catatan ini langsung disetujui atas nama Anda."}</p>`, async (f) => {
         const u = { peminjam: wajib(f, "peminjam", "Nama peminjam"), npm: teks(f, "npm"), kelas: teks(f, "kelas"), kontak: teks(f, "kontak"), keperluan: teks(f, "keperluan"), tgl_pinjam: f.get("tgl"), batas: f.get("batas") };
         if (u.batas < u.tgl_pinjam) throw new Error("Batas kembali tidak boleh sebelum tanggal pinjam.");
         const n = f.getAll("jumlah"), daftar = f.getAll("barang").map((b, i) => ({ id: +b, jumlah: +n[i] }));
@@ -515,7 +515,7 @@
           const kode = await D.ajukanPinjam(u, daftar);
           let gagal = false;
           try { await D.unggahSurat(kode, surat); } catch { gagal = true; }
-          setTimeout(() => buka("Pengajuan terkirim", h`<p>Kode pengajuan Anda:</p><p class="kode">${kode}</p><p>Catat kode ini. Pakai di halaman Inventaris &amp; Peminjaman Alat Lab untuk mengecek apakah petugas sudah menyetujui.</p>${gagal && h`<p class="salah">Pengajuan tersimpan, tetapi surat izinnya gagal terkirim.</p><p><button type="button" data-a="unggah" data-kode="${kode}">Unggah surat lagi</button></p>`}`), 0);
+          setTimeout(() => buka("Pengajuan terkirim", h`<p>Kode pengajuan Anda:</p><p class="kode">${kode}</p><p>Catat kode ini. Pakai di halaman Inventaris &amp; Peminjaman Alat Lab untuk mengecek apakah teknisi sudah menyetujui.</p>${gagal && h`<p class="salah">Pengajuan tersimpan, tetapi surat izinnya gagal terkirim.</p><p><button type="button" data-a="unggah" data-kode="${kode}">Unggah surat lagi</button></p>`}`), 0);
           return "";
         }
         await D.tambah("pinjam", daftar.map((x) => ({ ...u, inventaris_id: x.id, jumlah: x.jumlah }))); return "Peminjaman tercatat dan stok sudah dikurangi."; }, { tombol: umum ? "Kirim pengajuan" : "Simpan" });
@@ -528,7 +528,7 @@
       buka("Unggah surat izin", h`<p>Kode pengajuan <b>${d.kode}</b></p>${isianSurat}`, async (f) => {
         const surat = await siapkanSurat(f.get("surat"));
         try { await D.unggahSurat(d.kode, surat); } catch (e) {
-          throw /row-level security|policy/i.test(e.message) ? new Error("Pengajuan ini sudah diproses, jadi suratnya tidak bisa ditambahkan. Hubungi petugas lab.") : e;
+          throw /row-level security|policy/i.test(e.message) ? new Error("Pengajuan ini sudah diproses, jadi suratnya tidak bisa ditambahkan. Hubungi teknisi lab.") : e;
         }
         return "Surat izin sudah terkirim.";
       }, { tombol: "Unggah" });
@@ -716,11 +716,11 @@
       }
       if (jenis === "cek-pinjam") {
         const r = await D.cekPinjam(teks(f, "kode"));
-        pasang($("#hasil-cek"), r.length ? h`${r.map((p) => h`<p><b>${p.jumlah} × ${p.barang}</b>, ${tglPendek(p.tgl_pinjam)} sampai ${tglPendek(p.batas)}<br><span class="status ${{ dipinjam: "hijau", ditolak: "merah", diajukan: "kuning" }[p.status] || ""}">${{ diajukan: "Menunggu persetujuan petugas", dipinjam: "Disetujui", ditolak: "Ditolak", dikembalikan: "Sudah dikembalikan" }[p.status]}</span>${p.alasan_tolak && ". Alasan: " + p.alasan_tolak}</p>`)}${r[0].status === "diajukan" && (r[0].surat ? h`<p>Surat izin sudah diterima.</p>` : h`<p class="bentrok">Surat izin belum diunggah.</p><p><button type="button" data-a="unggah" data-kode="${teks(f, "kode").toUpperCase()}">Unggah surat izin</button></p>`)}` : h`<p>Kode ini tidak ditemukan. Periksa lagi penulisannya.</p>`);
+        pasang($("#hasil-cek"), r.length ? h`${r.map((p) => h`<p><b>${p.jumlah} × ${p.barang}</b>, ${tglPendek(p.tgl_pinjam)} sampai ${tglPendek(p.batas)}<br><span class="status ${{ dipinjam: "hijau", ditolak: "merah", diajukan: "kuning" }[p.status] || ""}">${{ diajukan: "Menunggu persetujuan teknisi", dipinjam: "Disetujui", ditolak: "Ditolak", dikembalikan: "Sudah dikembalikan" }[p.status]}</span>${p.alasan_tolak && ". Alasan: " + p.alasan_tolak}</p>`)}${r[0].status === "diajukan" && (r[0].surat ? h`<p>Surat izin sudah diterima.</p>` : h`<p class="bentrok">Surat izin belum diunggah.</p><p><button type="button" data-a="unggah" data-kode="${teks(f, "kode").toUpperCase()}">Unggah surat izin</button></p>`)}` : h`<p>Kode ini tidak ditemukan. Periksa lagi penulisannya.</p>`);
       }
       if (jenis === "cek") {
         const r = await D.cekKompensasi(teks(f, "npm"));
-        pasang($("#hasil-cek"), r.length ? h`${r.map((k) => h`<p><b>${k.judul}</b>, ${String(+k.jam).replace(".", ",")} jam<br>${tglPanjang(k.tanggal)}, ${rentang(k)}, ${k.tempat}<br><span class="status ${{ selesai: "hijau", tidak_hadir: "merah" }[k.status] || ""}">${{ terdaftar: "Terdaftar", selesai: "Selesai", tidak_hadir: "Tidak hadir" }[k.status]}</span></p>`)}` : h`<p>NPM ini tidak terdaftar pada tugas kompensasi. Hubungi petugas lab bila menurut Anda keliru.</p>`);
+        pasang($("#hasil-cek"), r.length ? h`${r.map((k) => h`<p><b>${k.judul}</b>, ${String(+k.jam).replace(".", ",")} jam<br>${tglPanjang(k.tanggal)}, ${rentang(k)}, ${k.tempat}<br><span class="status ${{ selesai: "hijau", tidak_hadir: "merah" }[k.status] || ""}">${{ terdaftar: "Terdaftar", selesai: "Selesai", tidak_hadir: "Tidak hadir" }[k.status]}</span></p>`)}` : h`<p>NPM ini tidak terdaftar pada tugas kompensasi. Hubungi teknisi lab bila menurut Anda keliru.</p>`);
       }
     } catch (x) { const s = $(".salah", e.target); if (s) { s.textContent = pesan(x); s.hidden = false; } else kabar(pesan(x)); }
     b.disabled = false;

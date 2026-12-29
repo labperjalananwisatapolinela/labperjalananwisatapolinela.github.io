@@ -28,7 +28,7 @@
       async masuk(email, sandi) {
         cek(await sb.auth.signInWithPassword({ email, password: sandi }));
         const s = await this.sesi();
-        if (!s) { await sb.auth.signOut(); throw new Error("Akun ini belum didaftarkan sebagai kepala lab atau petugas."); }
+        if (!s) { await sb.auth.signOut(); throw new Error("Akun ini belum didaftarkan sebagai kepala lab atau teknisi."); }
         return s;
       },
       async keluar() { staf = null; await sb.auth.signOut({ scope: "local" }); },
@@ -103,14 +103,14 @@
     const cocok = (npm, nama) => {
       const rapi = (x) => x.toLowerCase().replace(/[^a-z]+/g, " ").trim(), kata = rapi(nama).split(" ");
       const m = T.mahasiswa.find((x) => x.npm === npm && x.aktif && kata.some((k) => k.length > 2) && kata.every((k) => rapi(x.nama).split(" ").includes(k)));
-      if (!m) throw new Error("NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi petugas lab.");
+      if (!m) throw new Error("NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi teknisi lab.");
       return m;
     };
     const T = {
       staf: [
         { id: "k", nama: "Kepala Lab (contoh)", peran: "kepala" },
-        { id: "p1", nama: "Petugas 1 (contoh)", peran: "petugas" },
-        { id: "p2", nama: "Petugas 2 (contoh)", peran: "petugas" },
+        { id: "p1", nama: "Teknisi 1 (contoh)", peran: "petugas" },
+        { id: "p2", nama: "Teknisi 2 (contoh)", peran: "petugas" },
       ],
       lab: [{ id: 1, nama: "Lab. Tour & Travel" }, { id: 2, nama: "Lab. Perjalanan Wisata Terpadu" }],
       jadwal: [
@@ -150,8 +150,8 @@
         { id: 7, kode: "CONTOH02", inventaris_id: 4, jumlah: 1, peminjam: "Mahasiswa Contoh F", npm: "24751006", kelas: "PW 1A", kontak: "0815xxxx", keperluan: "Tugas fotografi", tgl_pinjam: h, batas: geser(h, 2), status: "diajukan", catatan_kembali: "", jumlah_rusak: 0 },
       ],
       kompensasi: [
-        { id: 1, judul: "Penataan ulang inventaris", uraian: "Membersihkan rak, menempel label kode, dan mencocokkan jumlah barang. Pakai pakaian praktik dan bawa kartu mahasiswa.", tanggal: geser(h, 2), mulai: "08:00", selesai: "12:00", tempat: "Lab. Tour & Travel", sasaran: "PW 2A, PW 2B", penanggung_jawab: "Petugas 1" },
-        { id: 2, judul: "Kebersihan ruang lab", uraian: "Membersihkan meja, komputer, dan jendela.", tanggal: geser(h, 5), mulai: "13:00", selesai: "16:00", tempat: "Lab. Perjalanan Wisata Terpadu", sasaran: "PW 1B", penanggung_jawab: "Petugas 2" },
+        { id: 1, judul: "Penataan ulang inventaris", uraian: "Membersihkan rak, menempel label kode, dan mencocokkan jumlah barang. Pakai pakaian praktik dan bawa kartu mahasiswa.", tanggal: geser(h, 2), mulai: "08:00", selesai: "12:00", tempat: "Lab. Tour & Travel", sasaran: "PW 2A, PW 2B", penanggung_jawab: "Teknisi 1" },
+        { id: 2, judul: "Kebersihan ruang lab", uraian: "Membersihkan meja, komputer, dan jendela.", tanggal: geser(h, 5), mulai: "13:00", selesai: "16:00", tempat: "Lab. Perjalanan Wisata Terpadu", sasaran: "PW 1B", penanggung_jawab: "Teknisi 2" },
       ],
       mahasiswa: [
         { id: 1, npm: "26750001", nama: "Mahasiswa Contoh A", angkatan: 2026, kelas: "A", aktif: true },
@@ -162,7 +162,7 @@
         { id: 6, npm: "23750001", nama: "Mahasiswa Contoh F", angkatan: 2023, kelas: "A", aktif: false },
       ],
       penilaian: [
-        { id: 1, mahasiswa_id: 1, lab_id: 1, ruang: 5, peralatan: 4, petugas: 5, prosedur: 4, saran: "Petugas sangat membantu saat praktik.", tanggal: geser(h, -2) },
+        { id: 1, mahasiswa_id: 1, lab_id: 1, ruang: 5, peralatan: 4, petugas: 5, prosedur: 4, saran: "Teknisi sangat membantu saat praktik.", tanggal: geser(h, -2) },
         { id: 2, mahasiswa_id: 3, lab_id: 1, ruang: 4, peralatan: 3, petugas: 4, prosedur: 4, saran: "Mohon headset ditambah.", tanggal: geser(h, -5) },
         { id: 3, mahasiswa_id: 5, lab_id: 1, ruang: 4, peralatan: 4, petugas: 5, prosedur: 3, saran: "", tanggal: geser(h, -12) },
         { id: 4, mahasiswa_id: 3, lab_id: 2, ruang: 3, peralatan: 4, petugas: 4, prosedur: 5, saran: "AC kurang dingin di siang hari.", tanggal: geser(h, -3) },
