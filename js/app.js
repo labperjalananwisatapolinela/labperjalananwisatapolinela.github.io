@@ -87,7 +87,7 @@
       m.push(["pengajuan", kepala() ? "Persetujuan" : "Pengajuan"], ["peminjaman", "Peminjaman"], ["penilaian", "Penilaian"], ["mahasiswa", "Mahasiswa"], ["akun", "Akun"]);
     } else m.push(["penilaian", "Penilaian"], ["masuk", "Masuk staf"]);
     m.splice(4, 0, ["profil", "Profil Pengelola"]);
-    pasang($("#menu"), h`${m.map(([r, t]) => h`<a href="#/${r}" ${r === rute ? new Mentah('aria-current="page"') : ""}>${r === "akun" && fotoAkun() && h`<img class="foto-menu" src="img/akun-${fotoAkun()}.jpg" width="28" height="28" alt="">`}${t}${r === "pengajuan" && n > 0 && h`<span class="lencana">${n}</span>`}${r === "peminjaman" && np > 0 && h`<span class="lencana">${np}</span>`}</a>`)}`);
+    pasang($("#menu"), h`${m.map(([r, t]) => h`<a href="#/${r}" ${r === "masuk" && new Mentah('class="tombol-masuk"')} ${r === rute ? new Mentah('aria-current="page"') : ""}>${r === "akun" && fotoAkun() && h`<img class="foto-menu" src="img/akun-${fotoAkun()}.jpg" width="28" height="28" alt="">`}${t}${r === "pengajuan" && n > 0 && h`<span class="lencana">${n}</span>`}${r === "peminjaman" && np > 0 && h`<span class="lencana">${np}</span>`}</a>`)}`);
   }
   async function gambar() {
     const t = ++token;
@@ -357,7 +357,7 @@
 
     async akun() {
       const foto = fotoAkun();
-      return h`<section class="kotak masuk">${foto && h`<img class="foto-akun" src="img/akun-${foto}.jpg" width="128" height="128" alt="Foto ${saya.nama}">`}<h1>${saya.nama}</h1><p>${kepala() ? "Kepala lab" : "Petugas lab"}</p><button class="dua" data-a="sandi">Ganti kata sandi</button><button class="dua" data-a="keluar">Keluar</button></section>`;
+      return h`<section class="kotak masuk">${foto && h`<img class="foto-akun" src="img/akun-${foto}.jpg" width="128" height="128" alt="Foto ${saya.nama}">`}<h1>${saya.nama}</h1><p>${kepala() ? "Kepala Laboratorium" : "Teknisi"}</p><button class="dua" data-a="sandi">Ganti kata sandi</button><button class="dua" data-a="keluar">Keluar</button></section>`;
     },
   };
 
