@@ -15,8 +15,8 @@ header{background:var(--putih);border-bottom:1px solid var(--garis)}
 .kepala{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 24px;padding-block:12px}
 .merek{color:inherit;text-decoration:none;display:flex;align-items:center;gap:10px}.merek img{height:48px;width:auto;flex:none}
 .merek span{color:var(--redup);font-size:.875rem;line-height:1.25;margin-left:2px}.merek b{display:block;color:var(--tinta);font:600 1.375rem/1.1 "Barlow Condensed",sans-serif}
-nav{display:flex;flex-wrap:wrap;gap:2px;margin-inline:-8px}
-nav a{padding:10px 8px;color:var(--tinta);text-decoration:none;border-bottom:3px solid transparent;white-space:nowrap}
+nav{display:flex;flex-wrap:wrap;gap:2px;margin-inline:-6px}
+nav a{padding:10px 6px;color:var(--tinta);text-decoration:none;border-bottom:3px solid transparent;white-space:nowrap}
 nav a:hover{border-color:var(--garis)}nav a[aria-current]{border-color:var(--lab1);font-weight:600}
 .lencana{background:var(--bahaya);color:#fff;border-radius:9px;padding:0 6px;font-size:.8125rem;font-weight:600;margin-left:4px}
 main{padding-block:32px 64px;display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
@@ -103,3 +103,5 @@ h1{font-size:1.875rem}main{padding-block:24px 48px}.papan{padding-inline:16px}
 .pengelola{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px;max-width:1080px}
 .pengelola li{background:#fff;border:1px solid var(--garis);border-radius:8px;overflow:hidden}.pengelola img{display:block;width:100%;height:auto;background:#fff}
 .pengelola div{padding:16px 20px 20px;border-top:1px solid var(--garis)}.pengelola h2{margin:0;font-size:1.5rem;line-height:1.2}.pengelola p{margin:4px 0 0;color:var(--redup)}
+.foto-akun{display:block;width:128px;height:128px;border-radius:50%;border:1px solid var(--garis);background:#fff}
+.foto-menu{width:28px;height:28px;border-radius:50%;border:1px solid var(--garis);vertical-align:middle;margin:-4px 8px -2px 0}
