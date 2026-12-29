@@ -20,6 +20,9 @@ Selama `js/config.js` masih kosong, website berjalan dalam **mode contoh** denga
 | Menyetujui atau menolak peminjaman, menerima pengembalian | | Ya | |
 | Memantau semua peminjaman dan mengunduh CSV | | Ya | Ya |
 | Mengelola data barang | | Ya | Ya |
+| Menilai layanan lab tanpa identitas | Ya | | |
+| Melihat rata-rata penilaian | | Ya | Ya |
+| Membaca saran tertulis | | | Ya |
 | Membuat pemberitahuan kompensasi dan daftar peserta | | Ya | Ya |
 
 Alur peminjaman: **diajukan** mahasiswa, **disetujui** petugas (stok berkurang) atau **ditolak** dengan alasan, lalu **dikembalikan** (stok bertambah). Pengajuan yang belum disetujui tidak mengurangi stok. Petugas juga bisa mencatat langsung untuk mahasiswa yang datang ke lab. Catatan yang sudah disetujui tidak bisa dihapus lewat website supaya riwayatnya utuh; bila salah catat, terima kembali dan tulis keterangannya.
@@ -33,7 +36,7 @@ Nama menu di Supabase dan GitHub bisa sedikit berbeda karena sering diperbarui.
 ### A. Database (Supabase)
 
 1. Daftar di https://supabase.com dan buat proyek baru dengan paket Free. Pilih wilayah Singapore. Simpan kata sandi databasenya.
-2. Buka **SQL Editor**, tempel seluruh isi `database/1-buat-tabel.sql`, lalu klik **Run**.
+2. Buka **SQL Editor**, tempel seluruh isi `database/1-buat-tabel.sql`, lalu klik **Run**. Ulangi untuk `database/3-penilaian-layanan.sql`.
 3. Buka **Authentication > Users > Add user > Create new user**. Buat 3 akun (1 kepala lab, 2 petugas) dan centang **Auto Confirm User**.
 4. Buka pengaturan **Authentication > Sign In / Providers**, lalu matikan **Allow new users to sign up** supaya orang lain tidak bisa mendaftar.
 5. Buka `database/2-daftarkan-staf.sql`, ganti email dan nama sesuai akun tadi, tempel di **SQL Editor**, lalu klik **Run**. Hasilnya harus menampilkan 3 orang.
