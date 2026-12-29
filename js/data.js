@@ -8,6 +8,9 @@
     return d.toISOString().slice(0, 10);
   };
 
+  // Ganjil: Agustus-Januari. Genap: Februari-Juli.
+  const semester = (t) => { const y = +t.slice(0, 4), b = +t.slice(5, 7); return b >= 8 ? `${y}/${y + 1} Ganjil` : `${y - 1}/${y} ${b === 1 ? "Ganjil" : "Genap"}`; };
+
   // ---------- Supabase ----------
   function supa() {
     const sb = window.supabase.createClient(K.SUPABASE_URL.trim(), K.SUPABASE_KEY.trim());
@@ -62,9 +65,14 @@
       },
       async cekPinjam(kode) { return cek(await sb.rpc("cek_pinjam", { p_kode: kode })); },
       async beriPenilaian(n) {
-        cek(await sb.rpc("beri_penilaian", { p_lab: n.lab_id, p_ruang: n.ruang, p_peralatan: n.peralatan, p_petugas: n.petugas, p_prosedur: n.prosedur, p_saran: n.saran }));
+        cek(await sb.rpc("beri_penilaian", { p_npm: n.npm, p_nama: n.nama, p_lab: n.lab_id, p_ruang: n.ruang, p_peralatan: n.peralatan, p_petugas: n.petugas, p_prosedur: n.prosedur, p_saran: n.saran }));
       },
-      async ringkasanPenilaian(dari) { return cek(await sb.rpc("ringkasan_penilaian", { p_dari: dari })); },
+      async ringkasanPenilaian() { return cek(await sb.rpc("ringkasan_penilaian")); },
+      async partisipasiPenilaian() { return cek(await sb.rpc("partisipasi_penilaian")); },
+      async simpanMahasiswa(baris) {
+        for (let i = 0; i < baris.length; i += 500) cek(await sb.from("mahasiswa").upsert(baris.slice(i, i + 500), { onConflict: "npm" }));
+      },
+      async aktifkanAngkatan(angkatan, aktif) { cek(await sb.from("mahasiswa").update({ aktif }).eq("angkatan", angkatan)); },
     };
   }
 
@@ -121,13 +129,20 @@
         { id: 1, judul: "Penataan ulang inventaris", uraian: "Membersihkan rak, menempel label kode, dan mencocokkan jumlah barang. Pakai pakaian praktik dan bawa kartu mahasiswa.", tanggal: geser(h, 2), mulai: "08:00", selesai: "12:00", tempat: "Lab. Tour & Travel", sasaran: "PW 2A, PW 2B", penanggung_jawab: "Petugas 1" },
         { id: 2, judul: "Kebersihan ruang lab", uraian: "Membersihkan meja, komputer, dan jendela.", tanggal: geser(h, 5), mulai: "13:00", selesai: "16:00", tempat: "Lab. Perjalanan Wisata Terpadu", sasaran: "PW 1B", penanggung_jawab: "Petugas 2" },
       ],
-      penilaian: [
-        { id: 1, lab_id: 1, ruang: 5, peralatan: 4, petugas: 5, prosedur: 4, saran: "Petugas sangat membantu saat praktik.", tanggal: geser(h, -2) },
-        { id: 2, lab_id: 1, ruang: 4, peralatan: 3, petugas: 4, prosedur: 4, saran: "Mohon headset ditambah.", tanggal: geser(h, -5) },
-        { id: 3, lab_id: 1, ruang: 4, peralatan: 4, petugas: 5, prosedur: 3, saran: "", tanggal: geser(h, -12) },
-        { id: 4, lab_id: 2, ruang: 3, peralatan: 4, petugas: 4, prosedur: 5, saran: "AC kurang dingin di siang hari.", tanggal: geser(h, -3) },
-        { id: 5, lab_id: 2, ruang: 4, peralatan: 4, petugas: 5, prosedur: 4, saran: "", tanggal: geser(h, -40) },
+      mahasiswa: [
+        { id: 1, npm: "26750001", nama: "Mahasiswa Contoh A", angkatan: 2026, kelas: "A", aktif: true },
+        { id: 2, npm: "26750002", nama: "Mahasiswa Contoh B", angkatan: 2026, kelas: "B", aktif: true },
+        { id: 3, npm: "25750001", nama: "Mahasiswa Contoh C", angkatan: 2025, kelas: "A", aktif: true },
+        { id: 4, npm: "25750002", nama: "Mahasiswa Contoh D", angkatan: 2025, kelas: "C", aktif: true },
+        { id: 5, npm: "24750001", nama: "Mahasiswa Contoh E", angkatan: 2024, kelas: "B", aktif: true },
+        { id: 6, npm: "23750001", nama: "Mahasiswa Contoh F", angkatan: 2023, kelas: "A", aktif: false },
       ],
+      penilaian: [
+        { id: 1, mahasiswa_id: 1, lab_id: 1, ruang: 5, peralatan: 4, petugas: 5, prosedur: 4, saran: "Petugas sangat membantu saat praktik.", tanggal: geser(h, -2) },
+        { id: 2, mahasiswa_id: 3, lab_id: 1, ruang: 4, peralatan: 3, petugas: 4, prosedur: 4, saran: "Mohon headset ditambah.", tanggal: geser(h, -5) },
+        { id: 3, mahasiswa_id: 5, lab_id: 1, ruang: 4, peralatan: 4, petugas: 5, prosedur: 3, saran: "", tanggal: geser(h, -12) },
+        { id: 4, mahasiswa_id: 3, lab_id: 2, ruang: 3, peralatan: 4, petugas: 4, prosedur: 5, saran: "AC kurang dingin di siang hari.", tanggal: geser(h, -3) },
+      ].map((n) => ({ ...n, semester: semester(n.tanggal) })),
       kompensasi_peserta: [
         { id: 1, kompensasi_id: 1, npm: "24751001", nama: "Mahasiswa Contoh A", kelas: "PW 2A", jam: 4, status: "terdaftar" },
         { id: 2, kompensasi_id: 1, npm: "24751004", nama: "Mahasiswa Contoh D", kelas: "PW 2B", jam: 3, status: "terdaftar" },
@@ -165,6 +180,7 @@
       async tambah(tabel, baris) {
         const baru = baris.map((b) => ({ ...b, id: id() }));
         if (tabel === "jadwal") baru.forEach((b) => { b.diajukan_oleh = staf.id; b.status = b.status || "menunggu"; b.catatan_kepala = ""; periksaJadwal(b); });
+        if (tabel === "mahasiswa" && T.mahasiswa.some((x) => x.npm === baru[0].npm)) throw new Error("mahasiswa_npm_key");
         if (tabel === "inventaris") baru.forEach((b) => {
           b.dipinjam = 0;
           if (T.inventaris.some((x) => x.kode === b.kode)) throw new Error("inventaris_kode_key");
@@ -190,6 +206,7 @@
         const lama = T[tabel].find((b) => b.id === i);
         const baru = { ...lama, ...isi };
         if (tabel === "jadwal") periksaJadwal(baru, lama);
+        if (tabel === "mahasiswa" && T.mahasiswa.some((x) => x !== lama && x.npm === baru.npm)) throw new Error("mahasiswa_npm_key");
         if (tabel === "inventaris") {
           if (T.inventaris.some((x) => x !== lama && x.kode === baru.kode)) throw new Error("inventaris_kode_key");
           if (baru.dipinjam + baru.rusak > baru.jumlah) throw new Error("stok_cukup");
@@ -211,6 +228,7 @@
       async hapus(tabel, i) {
         const b = T[tabel].find((x) => x.id === i);
         if (tabel === "inventaris" && T.pinjam.some((p) => p.inventaris_id === i)) throw new Error("pinjam_inventaris_id_fkey");
+        if (tabel === "mahasiswa" && T.penilaian.some((p) => p.mahasiswa_id === i)) throw new Error("penilaian_mahasiswa_id_fkey");
         if (tabel === "kompensasi") T.kompensasi_peserta = T.kompensasi_peserta.filter((p) => p.kompensasi_id !== i);
         T[tabel] = T[tabel].filter((x) => x.id !== i);
       },
@@ -220,13 +238,30 @@
         daftar.forEach((x) => T.pinjam.push({ ...u, id: id(), kode, inventaris_id: x.id, jumlah: x.jumlah, status: "diajukan", jumlah_rusak: 0, catatan_kembali: "", alasan_tolak: "" }));
         return kode;
       },
-      async beriPenilaian(n) { T.penilaian.push({ ...n, id: id(), tanggal: h }); },
-      async ringkasanPenilaian(dari) {
-        return T.lab.map((l) => {
-          const r = T.penilaian.filter((n) => n.lab_id === l.id && n.tanggal >= dari), rata = (k) => r.reduce((a, n) => a + n[k], 0) / r.length;
-          return { lab_id: l.id, jumlah: r.length, ruang: rata("ruang"), peralatan: rata("peralatan"), petugas: rata("petugas"), prosedur: rata("prosedur") };
-        }).filter((r) => r.jumlah);
+      async beriPenilaian({ npm, nama, ...n }) {
+        const rapi = (x) => x.toLowerCase().replace(/[^a-z]+/g, " ").trim(), kata = rapi(nama).split(" ");
+        const m = T.mahasiswa.find((x) => x.npm === npm && x.aktif && kata.some((k) => k.length > 2) && kata.every((k) => rapi(x.nama).split(" ").includes(k)));
+        if (!m) throw new Error("NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi petugas lab.");
+        if (T.penilaian.some((x) => x.mahasiswa_id === m.id && x.lab_id === n.lab_id && x.semester === semester(h))) throw new Error("Anda sudah menilai lab ini pada semester ini. Penilaian berikutnya dibuka semester depan.");
+        T.penilaian.push({ ...n, id: id(), mahasiswa_id: m.id, tanggal: h, semester: semester(h) });
       },
+      async ringkasanPenilaian() {
+        const g = {};
+        T.penilaian.forEach((n) => ((g[n.semester + n.lab_id] = g[n.semester + n.lab_id] || []).push(n)));
+        return Object.values(g).map((r) => {
+          const rata = (k) => r.reduce((a, n) => a + n[k], 0) / r.length;
+          return { semester: r[0].semester, lab_id: r[0].lab_id, jumlah: r.length, ruang: rata("ruang"), peralatan: rata("peralatan"), petugas: rata("petugas"), prosedur: rata("prosedur") };
+        }).sort((a, b) => a.lab_id - b.lab_id);
+      },
+      async partisipasiPenilaian() {
+        const g = {};
+        T.penilaian.forEach((n) => { const m = T.mahasiswa.find((x) => x.id === n.mahasiswa_id); if (!m.aktif) return; const k = n.semester + m.angkatan; (g[k] = g[k] || { semester: n.semester, angkatan: m.angkatan, s: new Set() }).s.add(m.id); });
+        return Object.values(g).map((x) => ({ semester: x.semester, angkatan: x.angkatan, menilai: x.s.size }));
+      },
+      async simpanMahasiswa(baris) {
+        baris.forEach((b) => { const l = T.mahasiswa.find((x) => x.npm === b.npm); l ? Object.assign(l, b) : T.mahasiswa.push({ ...b, id: id() }); });
+      },
+      async aktifkanAngkatan(angkatan, aktif) { T.mahasiswa.forEach((m) => { if (m.angkatan === angkatan) m.aktif = aktif; }); },
       async cekPinjam(kode) {
         return T.pinjam.filter((p) => p.kode === kode.trim().toUpperCase()).map((p) => ({ ...salin(p), barang: barang(p.inventaris_id).nama }));
       },
@@ -237,6 +272,6 @@
     };
   }
 
-  window.WAKTU = { hariIni, geser, jamIni: () => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()) };
+  window.WAKTU = { hariIni, geser, semester, jamIni: () => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()) };
   window.DATA = K.SUPABASE_URL && K.SUPABASE_KEY ? supa() : contoh();
 })();
