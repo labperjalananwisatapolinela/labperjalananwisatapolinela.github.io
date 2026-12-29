@@ -86,6 +86,7 @@
       n = new Set((await D.ambil("jadwal", { sama: { status: "menunggu", ...(kepala() ? {} : { asal: "mahasiswa" }) } })).map((j) => j.seri)).size;
       m.push(["pengajuan", kepala() ? "Persetujuan" : "Pengajuan"], ["peminjaman", "Peminjaman"], ["penilaian", "Penilaian"], ["mahasiswa", "Mahasiswa"], ["akun", "Akun"]);
     } else m.push(["penilaian", "Penilaian"], ["masuk", "Masuk staf"]);
+    m.splice(4, 0, ["profil", "Profil Pengelola"]);
     pasang($("#menu"), h`${m.map(([r, t]) => h`<a href="#/${r}" ${r === rute ? new Mentah('aria-current="page"') : ""}>${t}${r === "pengajuan" && n > 0 && h`<span class="lencana">${n}</span>`}${r === "peminjaman" && np > 0 && h`<span class="lencana">${np}</span>`}</a>`)}`);
   }
   async function gambar() {
@@ -174,7 +175,16 @@
     b.forEach((x) => { const k = x.kategori.trim() || "Lainnya"; (g[k] = g[k] || []).push(x); });
     return Object.entries(g).sort(([a], [c]) => (a === "Lainnya") - (c === "Lainnya") || a.localeCompare(c, "id"));
   }
+  const PENGELOLA = [
+    ["Deris Astriawan, S.Pd., M.Pd.", "Kepala Laboratorium", "deris"],
+    ["Rudi Deswan, S.Tr.Pi.", "Teknisi", "rudi"],
+    ["Shelly Yulindra Astri Ningtias, A.Md.Par.", "Teknisi", "shelly"]
+  ];
   const HAL = {
+    async profil() {
+      return h`<div class="judul"><div><h1>Profil Pengelola Lab</h1><p>Pengelola laboratorium D3 Perjalanan Wisata, Politeknik Negeri Lampung.</p></div></div>
+        <ul class="pengelola">${PENGELOLA.map(([nama, jabatan, foto]) => h`<li><img src="img/pengelola-${foto}.jpg" width="800" height="1000" alt="Foto ${nama}"><div><h2>${nama}</h2><p>${jabatan}</p></div></li>`)}</ul>`;
+    },
     async penilaian() {
       if (!saya) return h`<div class="judul"><div><h1>Penilaian layanan lab</h1><p>Semester ${semester(hariIni())}. Tiap mahasiswa menilai satu kali untuk masing-masing lab.</p></div></div>
         <form class="kotak nilai" data-f="nilai"><div class="dua-kolom atas"><label>NPM<input name="npm" inputmode="numeric" autocomplete="off" required minlength="5" maxlength="20"></label><label>Nama<input name="nama" autocomplete="name" required minlength="2" maxlength="150"></label></div>
