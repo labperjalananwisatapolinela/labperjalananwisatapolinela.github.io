@@ -4,7 +4,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const dlg = $("#dialog"), isi = $("#isi");
   let saya = null, LAB = [], STAF = {}, rute = "beranda", token = 0;
-  const S = { minggu: null, lab: 0, cari: "", tab: "", tampil: "minggu", periode: semester(hariIni()), angkatan: 0 };
+  const S = { minggu: null, lab: 0, cari: "", tab: "", tampil: "minggu", periode: semester(hariIni()), angkatan: 0, jenis: "" };
   const ASPEK = [["ruang", "Kebersihan dan kenyamanan ruang"], ["peralatan", "Kelengkapan dan kondisi peralatan"], ["petugas", "Keramahan dan bantuan petugas"], ["prosedur", "Kemudahan jadwal dan peminjaman"]];
   const NILAI = ["Sangat kurang", "Kurang", "Cukup", "Baik", "Sangat baik"];
 
@@ -168,6 +168,12 @@
 
   const waktu = (t) => new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(t)) + " WIB";
   const angka = (n) => Number(n).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  // Mengelompokkan barang menurut jenis; yang belum diberi jenis masuk "Lainnya" di urutan terakhir.
+  function perJenis(b) {
+    const g = {};
+    b.forEach((x) => { const k = x.kategori.trim() || "Lainnya"; (g[k] = g[k] || []).push(x); });
+    return Object.entries(g).sort(([a], [c]) => (a === "Lainnya") - (c === "Lainnya") || a.localeCompare(c, "id"));
+  }
   const HAL = {
     async penilaian() {
       if (!saya) return h`<div class="judul"><div><h1>Penilaian layanan lab</h1><p>Semester ${semester(hariIni())}. Tiap mahasiswa menilai satu kali untuk masing-masing lab.</p></div></div>
@@ -272,15 +278,17 @@
     },
 
     async inventaris() {
-      const b = await D.ambil("inventaris", { urut: ["nama"] });
+      const b = await D.ambil("inventaris", { urut: ["nama"] }), G = perJenis(b);
+      if (S.jenis && !G.some(([k]) => k === S.jenis)) S.jenis = "";
       return h`<div class="judul"><div><h1>Inventaris</h1><p>${saya ? "Kelola data barang kedua lab." : "Ajukan peminjaman di sini, lalu ambil barang di lab setelah disetujui petugas."}</p></div>
         <div class="aksi">${!kepala() && h`<button data-a="pinjam">${saya ? "Catat peminjaman" : "Ajukan peminjaman"}</button>`}${saya && h`<button class="dua" data-a="barang">Tambah barang</button>`}</div></div>
         ${!saya && h`<section class="daftar"><form class="cek" data-f="cek-pinjam"><label>Cek status dengan kode pengajuan<input name="kode" autocomplete="off" required minlength="8" maxlength="12"></label><button>Cek</button></form><div id="hasil-cek" aria-live="polite"></div></section>`}
-        <div class="saring"><input type="search" data-u="cari" placeholder="Cari nama atau kode" aria-label="Cari barang" value="${S.cari}"><select data-u="lab" aria-label="Pilih lab"><option value="0">Semua lab</option>${opsiLab(S.lab)}</select></div>
-        <div class="kotak gulir"><table class="susun"><thead><tr><th>Barang</th><th>Lab</th><th class="angka">Tersedia</th><th class="angka">Dipinjam</th><th class="angka">Rusak berat/hilang</th><th class="angka">Total</th>${saya && h`<th><span hidden>Aksi</span></th>`}</tr></thead><tbody>
-        ${b.map((x) => h`<tr data-cari="${(x.nama + " " + x.kode + " " + x.kategori).toLowerCase()}" data-lab="${x.lab_id}"><td><b>${x.nama}</b><small>${[x.kode, x.kategori, x.keterangan].filter(Boolean).join(", ")}</small></td><td>${namaLab(x.lab_id)}</td>
+        <div class="saring"><input type="search" data-u="cari" placeholder="Cari nama atau kode" aria-label="Cari barang" value="${S.cari}"><select data-u="lab" aria-label="Pilih lab"><option value="0">Semua lab</option>${opsiLab(S.lab)}</select>
+          <select data-u="jenis" aria-label="Pilih jenis barang"><option value="">Semua jenis barang</option>${G.map(([k, isi]) => h`<option value="${k}" ${k === S.jenis ? new Mentah("selected") : ""}>${k} (${isi.length})</option>`)}</select></div>
+        <div class="kotak gulir"><table class="susun"><thead><tr><th>Barang</th><th>Lab</th><th class="angka">Tersedia</th><th class="angka">Dipinjam</th><th class="angka">Rusak berat/hilang</th><th class="angka">Total</th>${saya && h`<th><span hidden>Aksi</span></th>`}</tr></thead>${G.map(([k, isi]) => h`<tbody data-jenis="${k}"><tr class="kelompok"><th colspan="7" scope="rowgroup">${k}<small>${isi.length} jenis, ${isi.reduce((t, x) => t + tersedia(x), 0)} tersedia</small></th></tr>
+        ${isi.map((x) => h`<tr data-cari="${(x.nama + " " + x.kode + " " + x.kategori).toLowerCase()}" data-lab="${x.lab_id}"><td><b>${x.nama}</b><small>${[x.kode, x.keterangan].filter(Boolean).join(", ")}</small></td><td>${namaLab(x.lab_id)}</td>
           <td class="angka" data-l="Tersedia"><span class="status ${tersedia(x) > 0 ? "hijau" : "merah"}">${tersedia(x)}</span></td><td class="angka" data-l="Dipinjam">${x.dipinjam}</td><td class="angka" data-l="Rusak berat/hilang">${x.rusak}</td><td class="angka" data-l="Total">${x.jumlah}</td>
-          ${saya && h`<td><div class="aksi"><button class="kecil dua" data-a="barang" data-id="${x.id}">Ubah</button><button class="kecil hapus" data-a="hapus-barang" data-id="${x.id}">Hapus</button></div></td>`}</tr>`)}</tbody></table>
+          ${saya && h`<td><div class="aksi"><button class="kecil dua" data-a="barang" data-id="${x.id}">Ubah</button><button class="kecil hapus" data-a="hapus-barang" data-id="${x.id}">Hapus</button></div></td>`}</tr>`)}</tbody>`)}</table>
         <p class="kosong" id="nihil" hidden>Tidak ada barang yang cocok.</p>${!b.length && h`<p class="kosong">Belum ada barang yang didata.</p>`}</div>`;
     },
 
@@ -462,9 +470,10 @@
     "hapus-jadwal": async (id) => { const a = await satu("jadwal", id); yakin("Hapus jadwal?", `${a.kegiatan}, ${tglPanjang(a.tanggal)}. Hanya tanggal ini yang dihapus dan tidak bisa dikembalikan.`, async () => { await D.hapus("jadwal", id); return "Jadwal dihapus."; }, "Hapus"); },
 
     async barang(id) {
+      const jenis = perJenis(await D.ambil("inventaris")).map(([k]) => k).filter((k) => k !== "Lainnya");
       const b = id ? await satu("inventaris", id) : { kode: "", nama: "", lab_id: S.lab || 1, kategori: "", jumlah: 1, rusak: 0, keterangan: "" };
       buka(id ? "Ubah barang" : "Tambah barang", h`<div class="dua-kolom"><label>Nama barang<input name="nama" required value="${b.nama}"></label><label>Kode<input name="kode" required value="${b.kode}"></label></div>
-        <div class="dua-kolom"><label>Lab<select name="lab">${opsiLab(b.lab_id)}</select></label><label>Kategori<input name="kategori" value="${b.kategori}"></label></div>
+        <div class="dua-kolom"><label>Lab<select name="lab">${opsiLab(b.lab_id)}</select></label><label>Jenis barang<input name="kategori" list="daftar-jenis" maxlength="60" placeholder="Pilih atau tulis baru" value="${b.kategori}"></label><datalist id="daftar-jenis">${jenis.map((k) => h`<option value="${k}">`)}</datalist></div>
         <div class="dua-kolom"><label>Jumlah total<input type="number" name="jumlah" min="0" required value="${b.jumlah}"></label><label>Rusak berat/hilang<input type="number" name="rusak" min="0" required value="${b.rusak}"></label></div>
         <label>Keterangan<input name="keterangan" value="${b.keterangan}"></label>`, async (f) => {
         const x = { nama: wajib(f, "nama", "Nama barang"), kode: wajib(f, "kode", "Kode"), lab_id: +f.get("lab"), kategori: teks(f, "kategori"), jumlah: +f.get("jumlah"), rusak: +f.get("rusak"), keterangan: teks(f, "keterangan") };
@@ -477,7 +486,7 @@
       const inv = (await D.ambil("inventaris", { urut: ["nama"] })).filter((b) => sisa(b) > 0);
       if (!inv.length) return kabar("Tidak ada barang yang tersedia untuk dipinjam.");
       const w = umum ? new Mentah("required") : "";
-      const baris = h`<div class="baris-barang"><select name="barang" aria-label="Barang">${inv.map((b) => h`<option value="${b.id}">${b.nama}, tersedia ${tersedia(b)}</option>`)}</select><input type="number" name="jumlah" min="1" value="1" required aria-label="Jumlah"><button type="button" class="dua" data-buang aria-label="Hapus baris">×</button></div>`;
+      const baris = h`<div class="baris-barang"><select name="barang" aria-label="Barang">${perJenis(inv).map(([k, g]) => h`<optgroup label="${k}">${g.map((b) => h`<option value="${b.id}">${b.nama}, tersedia ${tersedia(b)}</option>`)}</optgroup>`)}</select><input type="number" name="jumlah" min="1" value="1" required aria-label="Jumlah"><button type="button" class="dua" data-buang aria-label="Hapus baris">×</button></div>`;
       const f = buka(umum ? "Ajukan peminjaman" : "Catat peminjaman", h`<div><b>Barang dan jumlah</b><div id="baris">${baris}</div><p style="margin-top:8px"><button type="button" class="kecil dua" data-baris>Tambah barang lain</button></p></div>
         <div class="dua-kolom"><label>Nama peminjam<input name="peminjam" required minlength="3" maxlength="100"></label><label>NPM<input name="npm" inputmode="numeric" ${w} minlength="5" maxlength="20"></label></div>
         <div class="dua-kolom"><label>Kelas<input name="kelas" ${w} maxlength="50"></label><label>Nomor HP<input name="kontak" type="tel" ${w} minlength="8" maxlength="20"></label></div>
@@ -661,6 +670,8 @@
   function saring() {
     const q = S.cari.toLowerCase().trim(); let n = 0; const tr = document.querySelectorAll("[data-cari]");
     tr.forEach((r) => { r.hidden = !(r.dataset.cari.includes(q) && (!r.dataset.lab || !S.lab || +r.dataset.lab === S.lab) && (!r.dataset.angkatan || !S.angkatan || +r.dataset.angkatan === S.angkatan)); if (!r.hidden) n++; });
+    document.querySelectorAll("tbody[data-jenis]").forEach((g) => { g.hidden = (S.jenis && g.dataset.jenis !== S.jenis) || !g.querySelector("tr[data-cari]:not([hidden])"); });
+    if ($("tbody[data-jenis]")) n = document.querySelectorAll("tbody[data-jenis]:not([hidden])").length;
     if ($("#nihil")) $("#nihil").hidden = n > 0 || !tr.length;
   }
   new MutationObserver(() => saring()).observe(isi, { childList: true });
@@ -674,7 +685,7 @@
     b.disabled = false;
   });
   document.addEventListener("input", (e) => { if (e.target.dataset.u === "cari") { S.cari = e.target.value; saring(); } });
-  document.addEventListener("change", (e) => { if (e.target.dataset.u === "lab") { S.lab = +e.target.value; rute === "jadwal" ? gambar() : saring(); } if (e.target.dataset.u === "periode") { S.periode = e.target.value; gambar(); } if (e.target.dataset.u === "angkatan") { S.angkatan = +e.target.value; saring(); } });
+  document.addEventListener("change", (e) => { if (e.target.dataset.u === "lab") { S.lab = +e.target.value; rute === "jadwal" ? gambar() : saring(); } if (e.target.dataset.u === "periode") { S.periode = e.target.value; gambar(); } if (e.target.dataset.u === "jenis") { S.jenis = e.target.value; saring(); } if (e.target.dataset.u === "angkatan") { S.angkatan = +e.target.value; saring(); } });
   document.addEventListener("submit", async (e) => {
     const jenis = e.target.dataset.f; if (!jenis) return;
     e.preventDefault(); const f = new FormData(e.target), b = $("button", e.target); b.disabled = true;
