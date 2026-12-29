@@ -99,3 +99,7 @@ h1{font-size:1.875rem}main{padding-block:24px 48px}.papan{padding-inline:16px}
 .surat{display:block;max-width:100%;max-height:60vh;margin:auto;border:1px solid var(--garis)}input[type=file]{padding:6px}
 .kelompok th{background:var(--kertas);color:var(--tinta);font:600 1.25rem/1.2 "Barlow Condensed",sans-serif;padding:12px 14px;border-bottom:2px solid var(--garis)}.kelompok small{font:400 .9375rem Barlow,sans-serif;color:var(--redup);margin-left:10px}tbody+tbody .kelompok th{border-top:16px solid #fff}
 @media(max-width:640px){.susun .kelompok{padding:0;border:0}.susun .kelompok th{display:block}}
+
+.pengelola{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px;max-width:1080px}
+.pengelola li{background:#fff;border:1px solid var(--garis);border-radius:8px;overflow:hidden}.pengelola img{display:block;width:100%;height:auto;background:#fff}
+.pengelola div{padding:16px 20px 20px;border-top:1px solid var(--garis)}.pengelola h2{margin:0;font-size:1.5rem;line-height:1.2}.pengelola p{margin:4px 0 0;color:var(--redup)}
