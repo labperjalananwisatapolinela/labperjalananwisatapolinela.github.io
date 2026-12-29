@@ -37,6 +37,7 @@
     if (/stok_cukup/.test(m)) return "Jumlah melebihi stok yang ada. Periksa jumlah barang, yang rusak, dan yang sedang dipinjam.";
     if (/inventaris_kode_key/.test(m)) return "Kode barang ini sudah dipakai barang lain.";
     if (/mahasiswa_npm_key/.test(m)) return "NPM ini sudah terdaftar.";
+    if (/reservasi_mahasiswa_id_fkey/.test(m)) return "Mahasiswa ini punya riwayat reservasi sehingga tidak bisa dihapus. Hilangkan centang Aktif bila sudah lulus atau keluar.";
     if (/penilaian_mahasiswa_id_fkey/.test(m)) return "Mahasiswa ini sudah pernah menilai sehingga tidak bisa dihapus. Hilangkan centang Aktif bila sudah lulus atau keluar.";
     if (/inventaris_id_fkey/.test(m)) return "Barang ini punya riwayat peminjaman sehingga tidak bisa dihapus. Ubah jumlahnya menjadi 0 bila sudah tidak dipakai.";
     if (/kompensasi_id_npm_key/.test(m)) return "Ada NPM yang sudah terdaftar atau tertulis dua kali. Tidak ada peserta yang ditambahkan.";
@@ -82,7 +83,7 @@
     let n = 0, np = 0;
     if (petugas()) np = new Set((await D.ambil("pinjam", { sama: { status: "diajukan" } })).map((p) => p.kode)).size;
     if (saya) {
-      n = new Set((await D.ambil("jadwal", { sama: { status: "menunggu" } })).map((j) => j.seri)).size;
+      n = new Set((await D.ambil("jadwal", { sama: { status: "menunggu", ...(kepala() ? {} : { asal: "mahasiswa" }) } })).map((j) => j.seri)).size;
       m.push(["pengajuan", kepala() ? "Persetujuan" : "Pengajuan"], ["peminjaman", "Peminjaman"], ["penilaian", "Penilaian"], ["mahasiswa", "Mahasiswa"], ["akun", "Akun"]);
     } else m.push(["penilaian", "Penilaian"], ["masuk", "Masuk staf"]);
     pasang($("#menu"), h`${m.map(([r, t]) => h`<a href="#/${r}" ${r === rute ? new Mentah('aria-current="page"') : ""}>${t}${r === "pengajuan" && n > 0 && h`<span class="lencana">${n}</span>`}${r === "peminjaman" && np > 0 && h`<span class="lencana">${np}</span>`}</a>`)}`);
@@ -117,7 +118,18 @@
   const alatJadwal = () => h`<div class="saring"><span class="pilah" role="group" aria-label="Tampilan jadwal"><button class="dua" data-a="tampil" data-n="minggu" aria-pressed="${S.tampil === "minggu"}">Mingguan</button><button class="dua" data-a="tampil" data-n="bulan" aria-pressed="${S.tampil === "bulan"}">Kalender</button></span>
     <button class="dua" data-a="geser" data-n="-1">Sebelumnya</button><button class="dua" data-a="geser" data-n="0">${S.tampil === "bulan" ? "Bulan ini" : "Minggu ini"}</button><button class="dua" data-a="geser" data-n="1">Berikutnya</button>
     <select data-u="lab" aria-label="Pilih lab"><option value="0">Semua lab</option>${opsiLab(S.lab)}</select></div>`;
-  const tombolJadwal = (tgl) => saya && h`<button type="button" data-a="jadwal" ${tgl ? new Mentah(`data-tgl="${esc(tgl)}"`) : ""}>${kepala() ? "Tambah jadwal" : "Ajukan jadwal"}</button>`;
+  const tombolJadwal = (tgl) => h`<button type="button" data-a="${saya ? "jadwal" : "reservasi"}" ${tgl ? new Mentah(`data-tgl="${esc(tgl)}"`) : ""}>${!saya ? "Ajukan reservasi" : kepala() ? "Tambah jadwal" : "Ajukan jadwal"}</button>`;
+  const cekReservasi = () => !saya && h`<section class="daftar"><h2>Cek status reservasi</h2><form class="cek" data-f="cek-ruang"><label>Kode reservasi<input name="kode" autocomplete="off" required minlength="8" maxlength="12"></label><button>Cek</button></form><div id="hasil-cek" aria-live="polite"></div></section>`;
+  // Kepala lab memutuskan semua jadwal; petugas memutuskan reservasi mahasiswa.
+  const bolehPutus = (a) => kepala() || (petugas() && a.asal === "mahasiswa");
+  async function pemohon(jadwal) {
+    const i = jadwal.filter((a) => a.asal === "mahasiswa").map((a) => a.id);
+    if (!i.length) return {};
+    const r = await D.ambil("reservasi", { sama: { jadwal_id: i } });
+    const m = Object.fromEntries((await D.ambil("mahasiswa", { sama: { id: [...new Set(r.map((x) => x.mahasiswa_id))] } })).map((x) => [x.id, x]));
+    return Object.fromEntries(r.map((x) => [x.jadwal_id, { ...x, ...(m[x.mahasiswa_id] ? { nama: m[x.mahasiswa_id].nama, npm: m[x.mahasiswa_id].npm } : {}) }]));
+  }
+  const infoPemohon = (a, p) => (a.asal !== "mahasiswa" ? h`Diajukan oleh ${namaStaf(a.diajukan_oleh)}` : p ? h`Reservasi mahasiswa: ${p.nama} (${p.npm})<br>${p.kontak}, ${p.email}` : h`Reservasi mahasiswa`);
   const ambilJadwal = async (dari, sampai) => (await D.ambil("jadwal", { dari, sampai, urut: ["tanggal", "mulai"] })).filter((a) => a.status !== "ditolak" && (!S.lab || a.lab_id === S.lab));
   const awalBulan = (t) => t.slice(0, 8) + "01";
 
@@ -134,7 +146,7 @@
       <div class="petak">${hari.map((d) => { const a = semua.filter((x) => x.tanggal === d);
         return h`<button class="tanggal ${d.slice(0, 7) !== S.bulan.slice(0, 7) ? "luar" : ""} ${d === t ? "kini" : ""}" data-a="hari" data-tgl="${d}" aria-label="${tglPanjang(d)}, ${a.length ? a.length + " kegiatan" : "kosong"}"><b>${+d.slice(8)}</b>
           ${a.slice(0, a.length > 3 ? 2 : 3).map((x) => h`<span class="pita l${x.lab_id} ${x.status}">${jam(x.mulai)} ${x.kegiatan}</span>`)}${a.length > 3 && h`<span class="lagi">+${a.length - 2} lagi</span>`}
-          <span class="titik-titik">${a.slice(0, 6).map((x) => h`<i class="titik l${x.lab_id} ${x.status === "menunggu" ? "tunggu" : ""}"></i>`)}</span></button>`; })}</div></div>`;
+          <span class="titik-titik">${a.slice(0, 6).map((x) => h`<i class="titik l${x.lab_id} ${x.status === "menunggu" ? "tunggu" : ""}"></i>`)}</span></button>`; })}</div></div>${cekReservasi()}`;
   }
 
   const waktu = (t) => new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(t)) + " WIB";
@@ -218,7 +230,7 @@
           const a = semua.filter((x) => x.tanggal === d);
           return h`<section class="hari ${d === t ? "kini" : ""}"><h3>${fmt(d, { weekday: "long" })}<span>${fmt(d, { day: "numeric", month: "short" })}</span></h3>
           ${a.length ? a.map((x) => h`<button class="acara l${x.lab_id} ${x.status}" data-a="rinci" data-id="${x.id}"><b>${rentang(x)}</b><span>${x.kegiatan}</span>${x.kelas && h`<span>${x.kelas}</span>`}<span class="ruangan">${namaLab(x.lab_id)}</span>${x.status === "menunggu" && h`<span>Menunggu persetujuan</span>`}</button>`) : h`<p>Kosong</p>`}</section>`;
-        })}</div>`;
+        })}</div>${cekReservasi()}`;
     },
 
     async pengajuan() {
@@ -226,19 +238,20 @@
       const semua = await D.ambil("jadwal", { sama: { status: ["menunggu", "ditolak"] }, urut: ["tanggal", "mulai"] });
       const tunggu = semua.filter((a) => a.status === "menunggu"), tolak = semua.filter((a) => a.status === "ditolak" && a.tanggal >= t);
       const setuju = tunggu.length ? await D.ambil("jadwal", { sama: { status: "disetujui" }, dari: tunggu[0].tanggal, sampai: tunggu.at(-1).tanggal }) : [];
+      const P = await pemohon(semua);
       const seri = Object.values(tunggu.reduce((o, a) => ((o[a.seri] = o[a.seri] || []).push(a), o), {}));
       const tanda = (a) => { const b = setuju.find((x) => tumpang(a, x)); return b && h`<span class="bentrok">Bentrok dengan ${b.kegiatan} (${rentang(b)})</span>`; };
-      return h`<div class="judul"><div><h1>${kepala() ? "Persetujuan jadwal" : "Pengajuan jadwal"}</h1><p>${kepala() ? "Jadwal baru terlihat oleh mahasiswa setelah Anda setujui." : "Pengajuan yang menunggu atau ditolak kepala lab."}</p></div>
+      return h`<div class="judul"><div><h1>${kepala() ? "Persetujuan jadwal" : "Pengajuan jadwal"}</h1><p>${kepala() ? "Jadwal baru terlihat oleh mahasiswa setelah disetujui." : "Anda dapat memutuskan reservasi mahasiswa. Jadwal yang Anda ajukan diputuskan kepala lab."}</p></div>
         ${!kepala() && h`<button data-a="jadwal">Ajukan jadwal</button>`}</div>
         <div class="daftar">${seri.length ? seri.map((g) => { const a = g[0]; const bisa = g.filter((x) => !setuju.some((y) => tumpang(x, y)));
-          return h`<article class="kotak"><h3>${a.kegiatan}</h3><p>${namaLab(a.lab_id)}${a.kelas && ", " + a.kelas}${a.pengampu && ", " + a.pengampu}<br><span class="redup">Diajukan oleh ${namaStaf(a.diajukan_oleh)}</span></p>
+          return h`<article class="kotak"><h3>${a.kegiatan}</h3><p>${namaLab(a.lab_id)}${a.kelas && ", " + a.kelas}${a.pengampu && ", " + a.pengampu}<br><span class="redup">${infoPemohon(a, P[a.id])}</span></p>
           <ul class="tanggal-seri">${g.map((x) => h`<li><span><b>${tglPanjang(x.tanggal)}</b>, ${rentang(x)}<br>${tanda(x)}</span><span class="aksi">
-            ${kepala() ? h`${bisa.includes(x) && h`<button class="kecil" data-a="setuju" data-id="${x.id}">Setujui</button>`}<button class="kecil hapus" data-a="tolak" data-id="${x.id}">Tolak</button>`
+            ${bolehPutus(x) ? h`${bisa.includes(x) && h`<button class="kecil" data-a="setuju" data-id="${x.id}">Setujui</button>`}<button class="kecil hapus" data-a="tolak" data-id="${x.id}" data-asal="${x.asal}">Tolak</button>`
               : h`<button class="kecil dua" data-a="jadwal" data-id="${x.id}">Ubah</button><button class="kecil hapus" data-a="hapus-jadwal" data-id="${x.id}">Batalkan</button>`}</span></li>`)}</ul>
           ${kepala() && g.length > 1 && h`<div class="aksi">${bisa.length > 0 && h`<button data-a="setuju" data-id="${bisa.map((x) => x.id).join()}">Setujui ${bisa.length} tanggal${bisa.length < g.length ? " yang tidak bentrok" : ""}</button>`}<button class="hapus" data-a="tolak" data-id="${g.map((x) => x.id).join()}">Tolak semua</button></div>`}</article>`; })
           : h`<p class="kosong">Tidak ada pengajuan yang menunggu.</p>`}</div>
-        ${tolak.length > 0 && h`<section class="daftar"><h2>Ditolak</h2>${tolak.map((a) => h`<article class="kotak"><h3>${a.kegiatan}</h3><p>${tglPanjang(a.tanggal)}, ${rentang(a)}, ${namaLab(a.lab_id)}</p>${a.catatan_kepala && h`<p>Alasan: ${a.catatan_kepala}</p>`}
-          <div class="aksi"><button class="kecil dua" data-a="jadwal" data-id="${a.id}">Ubah${!kepala() && " dan ajukan lagi"}</button><button class="kecil hapus" data-a="hapus-jadwal" data-id="${a.id}">Hapus</button></div></article>`)}</section>`}`;
+        ${tolak.length > 0 && h`<section class="daftar"><h2>Ditolak</h2>${tolak.map((a) => h`<article class="kotak"><h3>${a.kegiatan}</h3><p>${tglPanjang(a.tanggal)}, ${rentang(a)}, ${namaLab(a.lab_id)}<br><span class="redup">${infoPemohon(a, P[a.id])}</span></p>${a.catatan_kepala && h`<p>Alasan: ${a.catatan_kepala}</p>`}
+          ${a.asal !== "mahasiswa" && h`<div class="aksi"><button class="kecil dua" data-a="jadwal" data-id="${a.id}">Ubah${!kepala() && " dan ajukan lagi"}</button><button class="kecil hapus" data-a="hapus-jadwal" data-id="${a.id}">Hapus</button></div>`}</article>`)}</section>`}`;
     },
 
     async inventaris() {
@@ -337,7 +350,7 @@
     },
     async hari(_, d) {
       const a = await ambilJadwal(d.tgl, d.tgl);
-      buka(tglPanjang(d.tgl), h`<div>${a.length ? a.map((x) => h`<button type="button" class="acara l${x.lab_id} ${x.status}" data-a="rinci" data-id="${x.id}"><b>${rentang(x)}</b><span>${x.kegiatan}${x.kelas && ", " + x.kelas}</span><span class="ruangan">${namaLab(x.lab_id)}</span>${x.status === "menunggu" && h`<span>Menunggu persetujuan</span>`}</button>`) : h`<p class="kosong">Tidak ada kegiatan terjadwal.</p>`}</div>${saya && h`<p>${tombolJadwal(d.tgl)}</p>`}`);
+      buka(tglPanjang(d.tgl), h`<div>${a.length ? a.map((x) => h`<button type="button" class="acara l${x.lab_id} ${x.status}" data-a="rinci" data-id="${x.id}"><b>${rentang(x)}</b><span>${x.kegiatan}${x.kelas && ", " + x.kelas}</span><span class="ruangan">${namaLab(x.lab_id)}</span>${x.status === "menunggu" && h`<span>Menunggu persetujuan</span>`}</button>`) : h`<p class="kosong">Tidak ada kegiatan terjadwal.</p>`}</div>${(saya || d.tgl >= hariIni()) && h`<p>${tombolJadwal(d.tgl)}</p>`}`);
     },
     tab: (_, d) => { S.tab = d.n; return gambar(); },
     "masuk-contoh": async (_, d) => { saya = await D.masuk(d.n); S.tab = ""; await muatStaf(); pergi(kepala() ? "pengajuan" : "beranda"); },
@@ -368,11 +381,26 @@
         return kepala() ? "Jadwal tersimpan dan sudah tampil untuk mahasiswa." : "Terkirim ke kepala lab untuk disetujui.";
       }, { tombol: kepala() ? "Simpan" : "Kirim pengajuan" });
     },
+    async reservasi(_, d) {
+      const t = d.tgl || hariIni();
+      buka("Ajukan reservasi ruang", h`<div class="dua-kolom atas"><label>NPM<input name="npm" inputmode="numeric" autocomplete="off" required minlength="5" maxlength="20"></label><label>Nama sesuai E-Kuliah<input name="nama" autocomplete="name" required minlength="2" maxlength="150"></label></div>
+        <div class="dua-kolom"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="150"></label><label>Nomor HP<input name="kontak" type="tel" autocomplete="tel" required minlength="8" maxlength="20"></label></div>
+        <label>Lab<select name="lab">${opsiLab(S.lab || 1)}</select></label>
+        <div class="dua-kolom"><label>Tanggal<input type="date" name="tanggal" required min="${hariIni()}" max="${geser(hariIni(), 60)}" value="${t}"></label><label>Mulai<input type="time" name="mulai" required></label><label>Selesai<input type="time" name="selesai" required></label></div>
+        <label>Kegiatan<input name="kegiatan" required minlength="3" maxlength="200"></label><label>Dosen penanggung jawab<input name="pengampu" required minlength="3" maxlength="100"></label>
+        <p class="redup">Reservasi berlaku setelah disetujui kepala lab atau petugas. Yang tampil di jadwal umum hanya kegiatan, kelas, dan dosen. NPM, nama, email, dan nomor HP hanya terlihat oleh staf lab.</p>`, async (f) => {
+        const u = { npm: teks(f, "npm"), nama: teks(f, "nama"), email: teks(f, "email"), kontak: teks(f, "kontak"), lab_id: +f.get("lab"), tanggal: f.get("tanggal"), mulai: f.get("mulai"), selesai: f.get("selesai"), kegiatan: teks(f, "kegiatan"), pengampu: teks(f, "pengampu") };
+        if (u.selesai <= u.mulai) throw new Error("Jam selesai harus setelah jam mulai.");
+        const kode = await D.ajukanRuang(u);
+        setTimeout(() => buka("Reservasi terkirim", h`<p>Kode reservasi Anda:</p><p class="kode">${kode}</p><p>Catat kode ini. Pakai di bagian bawah halaman Jadwal ruang untuk mengecek apakah reservasi sudah disetujui.</p>`), 0);
+        return "";
+      }, { tombol: "Kirim reservasi" });
+    },
     async rinci(id) {
-      const a = await satu("jadwal", id);
+      const a = await satu("jadwal", id), p = saya ? (await pemohon([a]))[id] : null;
       buka(a.kegiatan, h`<p>${tglPanjang(a.tanggal)}<br><b>${rentang(a)} WIB</b><br>${namaLab(a.lab_id)}</p>${a.kelas && h`<p>Kelas: ${a.kelas}</p>`}${a.pengampu && h`<p>Penanggung jawab: ${a.pengampu}</p>`}
-        ${saya && h`<p class="redup">Diajukan oleh ${namaStaf(a.diajukan_oleh)}. ${a.status === "disetujui" ? "Sudah disetujui." : "Menunggu persetujuan."}</p><div class="aksi">
-          ${kepala() && a.status === "menunggu" && h`<button type="button" data-a="setuju" data-id="${id}">Setujui</button>`}
+        ${saya && h`<p class="redup">${infoPemohon(a, p)}<br>${a.status === "disetujui" ? (a.diputus_oleh ? "Disetujui oleh " + namaStaf(a.diputus_oleh) + "." : "Sudah disetujui.") : "Menunggu persetujuan."}</p><div class="aksi">
+          ${bolehPutus(a) && a.status === "menunggu" && h`<button type="button" data-a="setuju" data-id="${id}">Setujui</button>`}
           <button type="button" class="dua" data-a="jadwal" data-id="${id}">Ubah</button>${(kepala() || a.status !== "disetujui") && h`<button type="button" class="hapus" data-a="hapus-jadwal" data-id="${id}">Hapus</button>`}</div>`}`);
     },
     async setuju(_, d) {
@@ -384,7 +412,7 @@
     },
     tolak(_, d) {
       const ids = d.id.split(",").map(Number);
-      buka(ids.length > 1 ? `Tolak ${ids.length} jadwal` : "Tolak jadwal", h`<label>Alasan<small>Dibaca oleh petugas, tidak tampil untuk mahasiswa</small><textarea name="c" required></textarea></label>`, async (f) => {
+      buka(ids.length > 1 ? `Tolak ${ids.length} jadwal` : "Tolak jadwal", h`<label>Alasan<small>${d.asal === "mahasiswa" ? "Terlihat oleh mahasiswa saat mengecek kode" : "Dibaca oleh petugas, tidak tampil untuk mahasiswa"}</small><textarea name="c" required></textarea></label>`, async (f) => {
         const c = wajib(f, "c", "Alasan"); for (const i of ids) await D.ubah("jadwal", i, { status: "ditolak", catatan_kepala: c }); return "Pengajuan ditolak."; }, { tombol: "Tolak", bahaya: true });
     },
     "hapus-jadwal": async (id) => { const a = await satu("jadwal", id); yakin("Hapus jadwal?", `${a.kegiatan}, ${tglPanjang(a.tanggal)}. Hanya tanggal ini yang dihapus dan tidak bisa dikembalikan.`, async () => { await D.hapus("jadwal", id); return "Jadwal dihapus."; }, "Hapus"); },
@@ -555,6 +583,10 @@
         await D.beriPenilaian({ npm: teks(f, "npm"), nama: teks(f, "nama"), email: teks(f, "email"), lab_id: +f.get("lab"), ...Object.fromEntries(ASPEK.map(([k]) => [k, +f.get(k)])), saran: teks(f, "saran") });
         pasang(isi, h`<section class="kotak masuk"><h1>Terima kasih</h1><p>Penilaian Anda sudah kami terima dan dipakai untuk memperbaiki layanan lab.</p><p><a href="#/penilaian">Nilai lab lainnya</a></p><p><a href="#/beranda">Kembali ke halaman utama</a></p></section>`);
         window.scrollTo(0, 0); isi.focus({ preventScroll: true });
+      }
+      if (jenis === "cek-ruang") {
+        const r = await D.cekRuang(teks(f, "kode"));
+        pasang($("#hasil-cek"), r.length ? h`${r.map((a) => h`<p><b>${a.kegiatan}</b><br>${tglPanjang(a.tanggal)}, ${rentang(a)}, ${a.lab}<br><span class="status ${{ disetujui: "hijau", ditolak: "merah", menunggu: "kuning" }[a.status]}">${{ menunggu: "Menunggu persetujuan", disetujui: "Disetujui", ditolak: "Ditolak" }[a.status]}</span>${a.alasan && ". Alasan: " + a.alasan}</p>`)}` : h`<p>Kode ini tidak ditemukan. Periksa lagi penulisannya.</p>`);
       }
       if (jenis === "cek-pinjam") {
         const r = await D.cekPinjam(teks(f, "kode"));

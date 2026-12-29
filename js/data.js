@@ -64,6 +64,10 @@
         return cek(await sb.rpc("ajukan_pinjam", { p_barang: barang, p_peminjam: u.peminjam, p_npm: u.npm, p_kelas: u.kelas, p_kontak: u.kontak, p_keperluan: u.keperluan, p_tgl: u.tgl_pinjam, p_batas: u.batas }));
       },
       async cekPinjam(kode) { return cek(await sb.rpc("cek_pinjam", { p_kode: kode })); },
+      async ajukanRuang(u) {
+        return cek(await sb.rpc("ajukan_ruang", { p_npm: u.npm, p_nama: u.nama, p_email: u.email, p_kontak: u.kontak, p_lab: u.lab_id, p_tanggal: u.tanggal, p_mulai: u.mulai, p_selesai: u.selesai, p_kegiatan: u.kegiatan, p_pengampu: u.pengampu }));
+      },
+      async cekRuang(kode) { return cek(await sb.rpc("cek_ruang", { p_kode: kode })); },
       async beriPenilaian(n) {
         cek(await sb.rpc("beri_penilaian", { p_npm: n.npm, p_nama: n.nama, p_email: n.email, p_lab: n.lab_id, p_ruang: n.ruang, p_peralatan: n.peralatan, p_petugas: n.petugas, p_prosedur: n.prosedur, p_saran: n.saran }));
       },
@@ -83,7 +87,13 @@
     const id = () => ++no;
     const j = (geserHari, lab_id, mulai, selesai, kegiatan, kelas, pengampu, status = "disetujui", seri) =>
       ({ id: id(), seri: seri || "s" + id(), lab_id, tanggal: geser(h, geserHari), mulai, selesai, kegiatan, kelas, pengampu,
-        status, catatan_kepala: status === "ditolak" ? "Lab dipakai untuk akreditasi, mohon pindah hari." : "", diajukan_oleh: "p1" });
+        status, catatan_kepala: status === "ditolak" ? "Lab dipakai untuk akreditasi, mohon pindah hari." : "", diajukan_oleh: "p1", asal: "staf" });
+    const cocok = (npm, nama) => {
+      const rapi = (x) => x.toLowerCase().replace(/[^a-z]+/g, " ").trim(), kata = rapi(nama).split(" ");
+      const m = T.mahasiswa.find((x) => x.npm === npm && x.aktif && kata.some((k) => k.length > 2) && kata.every((k) => rapi(x.nama).split(" ").includes(k)));
+      if (!m) throw new Error("NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi petugas lab.");
+      return m;
+    };
     const T = {
       staf: [
         { id: "k", nama: "Kepala Lab (contoh)", peran: "kepala" },
@@ -107,7 +117,9 @@
         j(15, 1, "13:00", "15:00", "Latihan Presentasi Tour", "PW 3A", "Dosen E", "menunggu", "x1"),
         j(1, 2, "11:00", "13:00", "Rapat Himpunan Mahasiswa", "HMJ", "", "menunggu"),
         j(3, 2, "09:00", "11:00", "Pelatihan MC", "PW 1A", "", "ditolak"),
+        { ...j(3, 1, "13:00", "15:00", "Latihan presentasi kelompok", "Angkatan 2026 kelas A", "Dosen B", "menunggu"), id: 900, asal: "mahasiswa", diajukan_oleh: null },
       ],
+      reservasi: [{ id: 1, jadwal_id: 900, kode: "RUANG001", mahasiswa_id: 1, email: "contoh1@email.com", kontak: "0812xxxx", diajukan_pada: h + "T01:00:00Z" }],
       inventaris: [
         { id: 1, kode: "TT-001", nama: "Headset pemandu wisata", lab_id: 1, kategori: "Elektronik", jumlah: 20, rusak: 1, dipinjam: 6, keterangan: "" },
         { id: 2, kode: "TT-002", nama: "Megafon", lab_id: 1, kategori: "Elektronik", jumlah: 4, rusak: 0, dipinjam: 1, keterangan: "Baterai terpisah" },
@@ -152,7 +164,8 @@
     const tersisa = (b) => b.jumlah - b.rusak - b.dipinjam;
     const barang = (i) => T.inventaris.find((b) => b.id === i);
     const periksaJadwal = (b, lama) => {
-      if (staf.peran !== "kepala") Object.assign(b, { status: "menunggu", catatan_kepala: "" });
+      const putus = lama && lama.asal === "mahasiswa" && lama.status === "menunggu" && ["lab_id", "tanggal", "mulai", "selesai", "kegiatan", "kelas", "pengampu"].every((k) => b[k] === lama[k]);
+      if (staf.peran !== "kepala" && !putus) Object.assign(b, { status: "menunggu", catatan_kepala: "" });
       if (b.status === "disetujui" && T.jadwal.some((x) => x !== lama && x.status === "disetujui" && x.lab_id === b.lab_id &&
         x.tanggal === b.tanggal && x.mulai < b.selesai && b.mulai < x.selesai)) throw new Error("jadwal_bentrok");
     };
@@ -179,7 +192,7 @@
       },
       async tambah(tabel, baris) {
         const baru = baris.map((b) => ({ ...b, id: id() }));
-        if (tabel === "jadwal") baru.forEach((b) => { b.diajukan_oleh = staf.id; b.status = b.status || "menunggu"; b.catatan_kepala = ""; periksaJadwal(b); });
+        if (tabel === "jadwal") baru.forEach((b) => { b.diajukan_oleh = staf.id; b.status = b.status || "menunggu"; b.catatan_kepala = ""; b.asal = "staf"; periksaJadwal(b); });
         if (tabel === "mahasiswa" && T.mahasiswa.some((x) => x.npm === baru[0].npm)) throw new Error("mahasiswa_npm_key");
         if (tabel === "inventaris") baru.forEach((b) => {
           b.dipinjam = 0;
@@ -239,9 +252,7 @@
         return kode;
       },
       async beriPenilaian({ npm, nama, email, ...n }) {
-        const rapi = (x) => x.toLowerCase().replace(/[^a-z]+/g, " ").trim(), kata = rapi(nama).split(" ");
-        const m = T.mahasiswa.find((x) => x.npm === npm && x.aktif && kata.some((k) => k.length > 2) && kata.every((k) => rapi(x.nama).split(" ").includes(k)));
-        if (!m) throw new Error("NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi petugas lab.");
+        const m = cocok(npm, nama);
         email = email.toLowerCase();
         if (T.penilaian.some((x) => x.email === email && x.mahasiswa_id !== m.id)) throw new Error("Email ini sudah dipakai untuk penilaian dengan NPM lain. Gunakan email Anda sendiri.");
         if (T.penilaian.some((x) => x.mahasiswa_id === m.id && x.lab_id === n.lab_id && x.semester === semester(h))) throw new Error("Anda sudah menilai lab ini pada semester ini. Penilaian berikutnya dibuka semester depan.");
@@ -264,6 +275,17 @@
         baris.forEach((b) => { const l = T.mahasiswa.find((x) => x.npm === b.npm); l ? Object.assign(l, b) : T.mahasiswa.push({ ...b, id: id() }); });
       },
       async aktifkanAngkatan(angkatan, aktif) { T.mahasiswa.forEach((m) => { if (m.angkatan === angkatan) m.aktif = aktif; }); },
+      async ajukanRuang(u) {
+        const m = cocok(u.npm, u.nama), kode = Math.random().toString(16).slice(2, 10).toUpperCase().padEnd(8, "0"), i = id();
+        if (T.jadwal.some((x) => x.status === "disetujui" && x.lab_id === u.lab_id && x.tanggal === u.tanggal && x.mulai < u.selesai && u.mulai < x.selesai)) throw new Error("Lab sudah terpakai pada jam itu. Lihat jadwal, lalu pilih jam atau lab lain.");
+        T.jadwal.push({ id: i, seri: "r" + i, lab_id: u.lab_id, tanggal: u.tanggal, mulai: u.mulai, selesai: u.selesai, kegiatan: u.kegiatan, kelas: `Angkatan ${m.angkatan} kelas ${m.kelas}`, pengampu: u.pengampu, status: "menunggu", catatan_kepala: "", diajukan_oleh: null, asal: "mahasiswa" });
+        T.reservasi.push({ id: id(), jadwal_id: i, kode, mahasiswa_id: m.id, email: u.email, kontak: u.kontak, diajukan_pada: new Date().toISOString() });
+        return kode;
+      },
+      async cekRuang(kode) {
+        const r = T.reservasi.find((x) => x.kode === kode.trim().toUpperCase()), a = r && T.jadwal.find((x) => x.id === r.jadwal_id);
+        return a ? [{ ...salin(a), lab: T.lab.find((l) => l.id === a.lab_id).nama, alasan: a.catatan_kepala }] : [];
+      },
       async cekPinjam(kode) {
         return T.pinjam.filter((p) => p.kode === kode.trim().toUpperCase()).map((p) => ({ ...salin(p), barang: barang(p.inventaris_id).nama }));
       },
