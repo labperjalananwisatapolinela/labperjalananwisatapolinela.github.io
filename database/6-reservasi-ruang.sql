@@ -77,7 +77,7 @@ begin
      or exists (select 1 from unnest(v_kata) k where k = '' or position(' ' || k || ' ' in v_nama) = 0)
      or not (exists (select 1 from unnest(v_kata) k where length(k) >= 3)
        or ' ' || array_to_string(v_kata, ' ') || ' ' = v_nama) then
-    raise exception 'NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi petugas lab.';
+    raise exception 'NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi teknisi lab.';
   end if;
 
   perform pg_advisory_xact_lock(7413);
@@ -85,7 +85,7 @@ begin
     where r.mahasiswa_id = v_id and j.status = 'menunggu' and j.tanggal >= v_kini::date;
   if v_n >= 3 then raise exception 'Anda masih punya 3 reservasi yang menunggu. Tunggu diproses dulu.'; end if;
   select count(*) into v_n from public.jadwal where asal = 'mahasiswa' and status = 'menunggu' and tanggal >= v_kini::date;
-  if v_n >= 200 then raise exception 'Antrean reservasi sedang penuh. Hubungi petugas lab.'; end if;
+  if v_n >= 200 then raise exception 'Antrean reservasi sedang penuh. Hubungi teknisi lab.'; end if;
   if exists (select 1 from public.jadwal where status = 'disetujui' and lab_id = p_lab and tanggal = p_tanggal
       and mulai < p_selesai and p_mulai < selesai) then
     raise exception 'Lab sudah terpakai pada jam itu. Lihat jadwal, lalu pilih jam atau lab lain.'; end if;

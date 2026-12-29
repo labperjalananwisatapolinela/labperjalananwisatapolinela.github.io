@@ -25,7 +25,7 @@ begin
      or exists (select 1 from unnest(v_kata) k where k = '' or position(' ' || k || ' ' in v_nama) = 0)
      or not (exists (select 1 from unnest(v_kata) k where length(k) >= 3)
        or ' ' || array_to_string(v_kata, ' ') || ' ' = v_nama) then
-    raise exception 'NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi petugas lab.';
+    raise exception 'NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi teknisi lab.';
   end if;
   -- Satu email hanya untuk satu mahasiswa. Dikunci supaya dua kiriman bersamaan tidak lolos.
   perform pg_advisory_xact_lock(hashtext(v_email));

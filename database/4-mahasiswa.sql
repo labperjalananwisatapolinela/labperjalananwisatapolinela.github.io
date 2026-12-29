@@ -54,7 +54,7 @@ begin
      or exists (select 1 from unnest(v_kata) k where k = '' or position(' ' || k || ' ' in v_nama) = 0)
      or not (exists (select 1 from unnest(v_kata) k where length(k) >= 3)
        or ' ' || array_to_string(v_kata, ' ') || ' ' = v_nama) then
-    raise exception 'NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi petugas lab.';
+    raise exception 'NPM dan nama tidak cocok dengan data mahasiswa aktif. Tulis nama sesuai E-Kuliah, atau hubungi teknisi lab.';
   end if;
   insert into public.penilaian (mahasiswa_id, lab_id, ruang, peralatan, petugas, prosedur, saran, tanggal, semester)
   values (v_id, p_lab, p_ruang, p_peralatan, p_petugas, p_prosedur, trim(coalesce(p_saran, '')), v_hari, public.semester(v_hari));

@@ -199,9 +199,9 @@ begin
   -- Pembatas supaya formulir umum ini tidak dibanjiri.
   perform pg_advisory_xact_lock(7411);
   select count(distinct kode) into v_n from public.pinjam where status = 'diajukan' and npm = trim(p_npm);
-  if v_n >= 3 then raise exception 'NPM ini masih punya 3 pengajuan yang menunggu. Tunggu diproses petugas dulu.'; end if;
+  if v_n >= 3 then raise exception 'NPM ini masih punya 3 pengajuan yang menunggu. Tunggu diproses teknisi dulu.'; end if;
   select count(*) into v_n from public.pinjam where status = 'diajukan';
-  if v_n >= 300 then raise exception 'Antrean pengajuan sedang penuh. Hubungi petugas lab.'; end if;
+  if v_n >= 300 then raise exception 'Antrean pengajuan sedang penuh. Hubungi teknisi lab.'; end if;
   for r in select x.id, sum(x.jumlah) as jumlah, min(x.jumlah) as terkecil, b.nama, b.jumlah - b.rusak as ada
     from jsonb_to_recordset(p_barang) as x(id bigint, jumlah int)
     left join public.inventaris b on b.id = x.id group by x.id, b.nama, b.jumlah, b.rusak
