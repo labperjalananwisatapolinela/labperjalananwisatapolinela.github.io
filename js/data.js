@@ -61,6 +61,10 @@
         return cek(await sb.rpc("ajukan_pinjam", { p_barang: barang, p_peminjam: u.peminjam, p_npm: u.npm, p_kelas: u.kelas, p_kontak: u.kontak, p_keperluan: u.keperluan, p_tgl: u.tgl_pinjam, p_batas: u.batas }));
       },
       async cekPinjam(kode) { return cek(await sb.rpc("cek_pinjam", { p_kode: kode })); },
+      async beriPenilaian(n) {
+        cek(await sb.rpc("beri_penilaian", { p_lab: n.lab_id, p_ruang: n.ruang, p_peralatan: n.peralatan, p_petugas: n.petugas, p_prosedur: n.prosedur, p_saran: n.saran }));
+      },
+      async ringkasanPenilaian(dari) { return cek(await sb.rpc("ringkasan_penilaian", { p_dari: dari })); },
     };
   }
 
@@ -116,6 +120,13 @@
       kompensasi: [
         { id: 1, judul: "Penataan ulang inventaris", uraian: "Membersihkan rak, menempel label kode, dan mencocokkan jumlah barang. Pakai pakaian praktik dan bawa kartu mahasiswa.", tanggal: geser(h, 2), mulai: "08:00", selesai: "12:00", tempat: "Lab. Tour & Travel", sasaran: "PW 2A, PW 2B", penanggung_jawab: "Petugas 1" },
         { id: 2, judul: "Kebersihan ruang lab", uraian: "Membersihkan meja, komputer, dan jendela.", tanggal: geser(h, 5), mulai: "13:00", selesai: "16:00", tempat: "Lab. Perjalanan Wisata Terpadu", sasaran: "PW 1B", penanggung_jawab: "Petugas 2" },
+      ],
+      penilaian: [
+        { id: 1, lab_id: 1, ruang: 5, peralatan: 4, petugas: 5, prosedur: 4, saran: "Petugas sangat membantu saat praktik.", tanggal: geser(h, -2) },
+        { id: 2, lab_id: 1, ruang: 4, peralatan: 3, petugas: 4, prosedur: 4, saran: "Mohon headset ditambah.", tanggal: geser(h, -5) },
+        { id: 3, lab_id: 1, ruang: 4, peralatan: 4, petugas: 5, prosedur: 3, saran: "", tanggal: geser(h, -12) },
+        { id: 4, lab_id: 2, ruang: 3, peralatan: 4, petugas: 4, prosedur: 5, saran: "AC kurang dingin di siang hari.", tanggal: geser(h, -3) },
+        { id: 5, lab_id: 2, ruang: 4, peralatan: 4, petugas: 5, prosedur: 4, saran: "", tanggal: geser(h, -40) },
       ],
       kompensasi_peserta: [
         { id: 1, kompensasi_id: 1, npm: "24751001", nama: "Mahasiswa Contoh A", kelas: "PW 2A", jam: 4, status: "terdaftar" },
@@ -208,6 +219,13 @@
         daftar.forEach((x) => { const b = barang(x.id); if (x.jumlah > b.jumlah - b.rusak) throw new Error(`Jumlah ${b.nama} melebihi yang dimiliki lab (${b.jumlah - b.rusak}).`); });
         daftar.forEach((x) => T.pinjam.push({ ...u, id: id(), kode, inventaris_id: x.id, jumlah: x.jumlah, status: "diajukan", jumlah_rusak: 0, catatan_kembali: "", alasan_tolak: "" }));
         return kode;
+      },
+      async beriPenilaian(n) { T.penilaian.push({ ...n, id: id(), tanggal: h }); },
+      async ringkasanPenilaian(dari) {
+        return T.lab.map((l) => {
+          const r = T.penilaian.filter((n) => n.lab_id === l.id && n.tanggal >= dari), rata = (k) => r.reduce((a, n) => a + n[k], 0) / r.length;
+          return { lab_id: l.id, jumlah: r.length, ruang: rata("ruang"), peralatan: rata("peralatan"), petugas: rata("petugas"), prosedur: rata("prosedur") };
+        }).filter((r) => r.jumlah);
       },
       async cekPinjam(kode) {
         return T.pinjam.filter((p) => p.kode === kode.trim().toUpperCase()).map((p) => ({ ...salin(p), barang: barang(p.inventaris_id).nama }));

@@ -4,7 +4,9 @@
   const $ = (s, el = document) => el.querySelector(s);
   const dlg = $("#dialog"), isi = $("#isi");
   let saya = null, LAB = [], STAF = {}, rute = "beranda", token = 0;
-  const S = { minggu: null, lab: 0, cari: "", tab: "" };
+  const S = { minggu: null, lab: 0, cari: "", tab: "", tampil: "minggu", periode: 180 };
+  const ASPEK = [["ruang", "Kebersihan dan kenyamanan ruang"], ["peralatan", "Kelengkapan dan kondisi peralatan"], ["petugas", "Keramahan dan bantuan petugas"], ["prosedur", "Kemudahan jadwal dan peminjaman"]];
+  const NILAI = ["Sangat kurang", "Kurang", "Cukup", "Baik", "Sangat baik"];
 
   // ---------- Alat bantu ----------
   class Mentah { constructor(s) { this.s = s; } }
@@ -79,8 +81,8 @@
     if (petugas()) np = new Set((await D.ambil("pinjam", { sama: { status: "diajukan" } })).map((p) => p.kode)).size;
     if (saya) {
       n = new Set((await D.ambil("jadwal", { sama: { status: "menunggu" } })).map((j) => j.seri)).size;
-      m.push(["pengajuan", kepala() ? "Persetujuan" : "Pengajuan"], ["peminjaman", "Peminjaman"], ["akun", "Akun"]);
-    } else m.push(["masuk", "Masuk staf"]);
+      m.push(["pengajuan", kepala() ? "Persetujuan" : "Pengajuan"], ["peminjaman", "Peminjaman"], ["penilaian", "Penilaian"], ["akun", "Akun"]);
+    } else m.push(["penilaian", "Penilaian"], ["masuk", "Masuk staf"]);
     pasang($("#menu"), h`${m.map(([r, t]) => h`<a href="#/${r}" ${r === rute ? new Mentah('aria-current="page"') : ""}>${t}${r === "pengajuan" && n > 0 && h`<span class="lencana">${n}</span>`}${r === "peminjaman" && np > 0 && h`<span class="lencana">${np}</span>`}</a>`)}`);
   }
   async function gambar() {
@@ -110,7 +112,48 @@
     ${saya && h`<div class="aksi"><button class="kecil" data-a="peserta" data-id="${k.id}">Peserta (${p?.[k.id] || 0})</button>
       <button class="kecil dua" data-a="kompen" data-id="${k.id}">Ubah</button><button class="kecil hapus" data-a="hapus-kompen" data-id="${k.id}">Hapus</button></div>`}</div></article>`;
 
+  const alatJadwal = () => h`<div class="saring"><span class="pilah" role="group" aria-label="Tampilan jadwal"><button class="dua" data-a="tampil" data-n="minggu" aria-pressed="${S.tampil === "minggu"}">Mingguan</button><button class="dua" data-a="tampil" data-n="bulan" aria-pressed="${S.tampil === "bulan"}">Kalender</button></span>
+    <button class="dua" data-a="geser" data-n="-1">Sebelumnya</button><button class="dua" data-a="geser" data-n="0">${S.tampil === "bulan" ? "Bulan ini" : "Minggu ini"}</button><button class="dua" data-a="geser" data-n="1">Berikutnya</button>
+    <select data-u="lab" aria-label="Pilih lab"><option value="0">Semua lab</option>${opsiLab(S.lab)}</select></div>`;
+  const tombolJadwal = (tgl) => saya && h`<button type="button" data-a="jadwal" ${tgl ? new Mentah(`data-tgl="${esc(tgl)}"`) : ""}>${kepala() ? "Tambah jadwal" : "Ajukan jadwal"}</button>`;
+  const ambilJadwal = async (dari, sampai) => (await D.ambil("jadwal", { dari, sampai, urut: ["tanggal", "mulai"] })).filter((a) => a.status !== "ditolak" && (!S.lab || a.lab_id === S.lab));
+  const awalBulan = (t) => t.slice(0, 8) + "01";
+
+  async function kalender(t) {
+    S.bulan = S.bulan || awalBulan(t);
+    const akhir = geser(awalBulan(geser(S.bulan, 31)), -1), mulai = senin(S.bulan), sampai = geser(senin(akhir), 6);
+    const semua = await ambilJadwal(mulai, sampai);
+    const hari = []; for (let d = mulai; d <= sampai; d = geser(d, 1)) hari.push(d);
+    return h`<div class="judul"><div><h1>${fmt(S.bulan, { month: "long", year: "numeric" })}</h1><p>Jadwal ruang${S.lab ? " " + namaLab(S.lab) : ""}. Pilih tanggal untuk melihat rinciannya.</p></div>
+      <div class="aksi">${tombolJadwal()}<button class="dua" data-a="cetak">Cetak</button></div></div>
+      ${alatJadwal()}
+      <p class="keterangan">${LAB.map((l) => h`<span class="l${l.id}"><i class="titik"></i>${l.nama}</span>`)}${saya && h`<span><i class="titik tunggu"></i>Menunggu persetujuan</span>`}</p>
+      <div class="kalender"><div class="nama-hari" aria-hidden="true">${hari.slice(0, 7).map((d) => h`<span>${fmt(d, { weekday: "short" })}</span>`)}</div>
+      <div class="petak">${hari.map((d) => { const a = semua.filter((x) => x.tanggal === d);
+        return h`<button class="tanggal ${d.slice(0, 7) !== S.bulan.slice(0, 7) ? "luar" : ""} ${d === t ? "kini" : ""}" data-a="hari" data-tgl="${d}" aria-label="${tglPanjang(d)}, ${a.length ? a.length + " kegiatan" : "kosong"}"><b>${+d.slice(8)}</b>
+          ${a.slice(0, a.length > 3 ? 2 : 3).map((x) => h`<span class="pita l${x.lab_id} ${x.status}">${jam(x.mulai)} ${x.kegiatan}</span>`)}${a.length > 3 && h`<span class="lagi">+${a.length - 2} lagi</span>`}
+          <span class="titik-titik">${a.slice(0, 6).map((x) => h`<i class="titik l${x.lab_id} ${x.status === "menunggu" ? "tunggu" : ""}"></i>`)}</span></button>`; })}</div></div>`;
+  }
+
+  const angka = (n) => Number(n).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const HAL = {
+    async penilaian() {
+      if (!saya) return h`<div class="judul"><div><h1>Penilaian layanan lab</h1><p>Penilaian Anda anonim. Nama dan NPM tidak diminta.</p></div></div>
+        <form class="kotak nilai" data-f="nilai"><fieldset><legend>Lab yang dinilai</legend><div class="pilihan lebar-2">${LAB.map((l) => h`<label><input type="radio" name="lab" value="${l.id}" required><span>${l.nama}</span></label>`)}</div></fieldset>
+        ${ASPEK.map(([k, j]) => h`<fieldset><legend>${j}</legend><div class="pilihan">${NILAI.map((n, i) => h`<label><input type="radio" name="${k}" value="${i + 1}" required><span><b>${i + 1}</b>${n}</span></label>`)}</div></fieldset>`)}
+        <label>Saran atau masukan<small>Boleh dikosongkan. Hanya dibaca kepala lab.</small><textarea name="saran" maxlength="500"></textarea></label>
+        <p class="salah" role="alert" hidden></p><p><button>Kirim penilaian</button></p></form>`;
+      const dari = S.periode ? geser(hariIni(), -S.periode) : "2000-01-01";
+      const [r, semua] = await Promise.all([D.ringkasanPenilaian(dari), kepala() ? D.ambil("penilaian", { dari, urut: ["-tanggal", "-id"], batas: 300 }) : []]);
+      const saran = semua.filter((n) => n.saran);
+      return h`<div class="judul"><div><h1>Penilaian layanan lab</h1><p>Rata-rata skala 1 sampai 5 dari penilaian anonim</p></div>
+        <div class="aksi"><select data-u="periode" aria-label="Periode">${[[30, "30 hari terakhir"], [180, "6 bulan terakhir"], [365, "1 tahun terakhir"], [0, "Semua"]].map(([v, j]) => h`<option value="${v}" ${v === S.periode ? new Mentah("selected") : ""}>${j}</option>`)}</select></div></div>
+        ${r.length ? h`<div class="hasil">${r.map((x) => { const rata = ASPEK.reduce((a, [k]) => a + +x[k], 0) / ASPEK.length;
+          return h`<section class="kotak l${x.lab_id}"><div class="skor"><h2>${namaLab(x.lab_id)}</h2><p><b>${angka(rata)}</b> ${NILAI[Math.min(4, Math.max(0, Math.round(rata) - 1))]}<br><span class="redup">${x.jumlah} penilaian</span></p></div>
+          ${ASPEK.map(([k, j]) => h`<div class="batang"><span>${j}</span><b>${angka(x[k])}</b><i><i style="width:${(+x[k] / 5) * 100}%"></i></i></div>`)}</section>`; })}</div>` : h`<p class="kosong">Belum ada penilaian pada periode ini.</p>`}
+        ${kepala() ? h`<section class="daftar"><h2>Saran dan masukan</h2>${saran.length ? saran.map((n) => h`<div class="saran"><p class="pre">${n.saran}</p><p class="redup">${namaLab(n.lab_id)}, ${tglPendek(n.tanggal)}, rata-rata ${angka(ASPEK.reduce((a, [k]) => a + n[k], 0) / ASPEK.length)}</p></div>`) : h`<p class="kosong">Belum ada saran tertulis.</p>`}</section>`
+          : h`<p class="redup">Saran tertulis hanya dapat dibaca kepala lab.</p>`}`;
+    },
     async beranda() {
       const t = hariIni(), kini = jamIni();
       const [semua, komp] = await Promise.all([
@@ -132,14 +175,14 @@
     async jadwal() {
       const t = hariIni();
       S.minggu = S.minggu || senin(t);
+      if (S.tampil === "bulan") return kalender(t);
       const ahad = geser(S.minggu, 6);
       const semua = (await D.ambil("jadwal", { dari: S.minggu, sampai: ahad, urut: ["tanggal", "mulai"] }))
         .filter((a) => a.status !== "ditolak" && (!S.lab || a.lab_id === S.lab));
       const hari = [0, 1, 2, 3, 4, 5, 6].map((i) => geser(S.minggu, i)).filter((d, i) => i < 6 || d === t || semua.some((a) => a.tanggal === d));
       return h`<div class="judul"><div><h1>Jadwal ruang</h1><p>${tglPendek(S.minggu)} sampai ${tglPendek(ahad)}${S.lab ? ", " + namaLab(S.lab) : ""}</p></div>
-        <div class="aksi">${saya && h`<button data-a="jadwal">${kepala() ? "Tambah jadwal" : "Ajukan jadwal"}</button>`}<button class="dua" data-a="cetak">Cetak</button></div></div>
-        <div class="saring"><button class="dua" data-a="geser" data-n="-7">Sebelumnya</button><button class="dua" data-a="geser" data-n="0">Minggu ini</button><button class="dua" data-a="geser" data-n="7">Berikutnya</button>
-          <select data-u="lab" aria-label="Pilih lab"><option value="0">Semua lab</option>${opsiLab(S.lab)}</select></div>
+        <div class="aksi">${tombolJadwal()}<button class="dua" data-a="cetak">Cetak</button></div></div>
+        ${alatJadwal()}
         ${saya && semua.some((a) => a.status === "menunggu") && h`<p class="redup">Garis putus-putus: menunggu persetujuan, belum terlihat oleh mahasiswa.</p>`}
         <div class="minggu" style="--n:${hari.length}">${hari.map((d) => {
           const a = semua.filter((x) => x.tanggal === d);
@@ -240,15 +283,32 @@
   const A = {
     ulang: () => mulai(),
     cetak: () => window.print(),
-    geser: (_, d) => { S.minggu = +d.n ? geser(S.minggu, +d.n) : senin(hariIni()); return gambar(); },
+    geser: (_, d) => {
+      const n = +d.n;
+      if (S.tampil === "bulan") S.bulan = !n ? awalBulan(hariIni()) : awalBulan(geser(S.bulan, n > 0 ? 31 : -1));
+      else S.minggu = n ? geser(S.minggu, n * 7) : senin(hariIni());
+      return gambar();
+    },
+    tampil: (_, d) => {
+      if (d.n === S.tampil) return;
+      const t = hariIni();
+      // Pindah tampilan tetap di sekitar tanggal yang sedang dilihat.
+      if (d.n === "bulan") S.bulan = awalBulan(S.minggu === senin(t) ? t : geser(S.minggu, 3));
+      else S.minggu = senin(S.bulan === awalBulan(t) ? t : S.bulan);
+      S.tampil = d.n; return gambar();
+    },
+    async hari(_, d) {
+      const a = await ambilJadwal(d.tgl, d.tgl);
+      buka(tglPanjang(d.tgl), h`<div>${a.length ? a.map((x) => h`<button type="button" class="acara l${x.lab_id} ${x.status}" data-a="rinci" data-id="${x.id}"><b>${rentang(x)}</b><span>${x.kegiatan}${x.kelas && ", " + x.kelas}</span><span class="ruangan">${namaLab(x.lab_id)}</span>${x.status === "menunggu" && h`<span>Menunggu persetujuan</span>`}</button>`) : h`<p class="kosong">Tidak ada kegiatan terjadwal.</p>`}</div>${saya && h`<p>${tombolJadwal(d.tgl)}</p>`}`);
+    },
     tab: (_, d) => { S.tab = d.n; return gambar(); },
     "masuk-contoh": async (_, d) => { saya = await D.masuk(d.n); S.tab = ""; await muatStaf(); pergi(kepala() ? "pengajuan" : "beranda"); },
     keluar: async () => { await D.keluar(); saya = null; pergi("beranda"); },
     sandi: () => buka("Ganti kata sandi", h`<label>Kata sandi baru<small>Minimal 8 karakter</small><input name="a" type="password" minlength="8" autocomplete="new-password" required></label><label>Ulangi kata sandi baru<input name="b" type="password" autocomplete="new-password" required></label>`, async (f) => {
       if (f.get("a") !== f.get("b")) throw new Error("Kedua isian belum sama."); await D.gantiSandi(f.get("a")); return "Kata sandi sudah diganti."; }),
 
-    async jadwal(id) {
-      const a = id ? await satu("jadwal", id) : { lab_id: S.lab || 1, tanggal: hariIni(), mulai: "08:00", selesai: "10:00", kegiatan: "", kelas: "", pengampu: "" };
+    async jadwal(id, d) {
+      const a = id ? await satu("jadwal", id) : { lab_id: S.lab || 1, tanggal: d?.tgl || hariIni(), mulai: "08:00", selesai: "10:00", kegiatan: "", kelas: "", pengampu: "" };
       buka(id ? "Ubah jadwal" : kepala() ? "Tambah jadwal" : "Ajukan jadwal", h`
         <label>Kegiatan atau mata kuliah<input name="kegiatan" maxlength="200" required value="${a.kegiatan}"></label>
         <label>Lab<select name="lab">${opsiLab(a.lab_id)}</select></label>
@@ -404,12 +464,18 @@
     b.disabled = false;
   });
   document.addEventListener("input", (e) => { if (e.target.dataset.u === "cari") { S.cari = e.target.value; saring(); } });
-  document.addEventListener("change", (e) => { if (e.target.dataset.u === "lab") { S.lab = +e.target.value; rute === "jadwal" ? gambar() : saring(); } });
+  document.addEventListener("change", (e) => { if (e.target.dataset.u === "lab") { S.lab = +e.target.value; rute === "jadwal" ? gambar() : saring(); } if (e.target.dataset.u === "periode") { S.periode = +e.target.value; gambar(); } });
   document.addEventListener("submit", async (e) => {
     const jenis = e.target.dataset.f; if (!jenis) return;
     e.preventDefault(); const f = new FormData(e.target), b = $("button", e.target); b.disabled = true;
     try {
       if (jenis === "masuk") { $(".salah", e.target).hidden = true; S.tab = ""; saya = await D.masuk(teks(f, "email"), f.get("sandi")); await muatStaf(); pergi(kepala() ? "pengajuan" : "beranda"); }
+      if (jenis === "nilai") {
+        $(".salah", e.target).hidden = true;
+        await D.beriPenilaian({ lab_id: +f.get("lab"), ...Object.fromEntries(ASPEK.map(([k]) => [k, +f.get(k)])), saran: teks(f, "saran") });
+        pasang(isi, h`<section class="kotak masuk"><h1>Terima kasih</h1><p>Penilaian Anda sudah kami terima dan dipakai untuk memperbaiki layanan lab.</p><p><a href="#/beranda">Kembali ke halaman utama</a></p></section>`);
+        window.scrollTo(0, 0); isi.focus({ preventScroll: true });
+      }
       if (jenis === "cek-pinjam") {
         const r = await D.cekPinjam(teks(f, "kode"));
         pasang($("#hasil-cek"), r.length ? h`${r.map((p) => h`<p><b>${p.jumlah} × ${p.barang}</b>, ${tglPendek(p.tgl_pinjam)} sampai ${tglPendek(p.batas)}<br><span class="status ${{ dipinjam: "hijau", ditolak: "merah", diajukan: "kuning" }[p.status] || ""}">${{ diajukan: "Menunggu persetujuan petugas", dipinjam: "Disetujui", ditolak: "Ditolak", dikembalikan: "Sudah dikembalikan" }[p.status]}</span>${p.alasan_tolak && ". Alasan: " + p.alasan_tolak}</p>`)}` : h`<p>Kode ini tidak ditemukan. Periksa lagi penulisannya.</p>`);
@@ -422,7 +488,7 @@
     b.disabled = false;
   });
   // Segarkan data saat halaman dibuka kembali, dan tiap menit di halaman Hari ini.
-  const segarkan = () => { if (!dlg.open && document.visibilityState === "visible" && !["masuk", "akun"].includes(rute) && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !$("#hasil-cek")?.children.length) gambar(); };
+  const segarkan = () => { if (!dlg.open && document.visibilityState === "visible" && !["masuk", "akun"].includes(rute) && !(rute === "penilaian" && !saya) && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !$("#hasil-cek")?.children.length) gambar(); };
   document.addEventListener("visibilitychange", segarkan);
   setInterval(() => rute === "beranda" && segarkan(), 60000);
 
