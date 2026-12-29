@@ -105,3 +105,5 @@ h1{font-size:1.875rem}main{padding-block:24px 48px}.papan{padding-inline:16px}
 .pengelola div{padding:16px 20px 20px;border-top:1px solid var(--garis)}.pengelola h2{margin:0;font-size:1.5rem;line-height:1.2}.pengelola p{margin:4px 0 0;color:var(--redup)}
 .foto-akun{display:block;width:128px;height:128px;border-radius:50%;border:1px solid var(--garis);background:#fff}
 .foto-menu{width:28px;height:28px;border-radius:50%;border:1px solid var(--garis);vertical-align:middle;margin:-4px 8px -2px 0}
+nav a.tombol-masuk{align-self:center;margin-left:6px;padding:8px 16px;border:0;border-radius:5px;background:var(--lab1);color:#fff;font-weight:600}
+nav a.tombol-masuk:hover,nav a.tombol-masuk[aria-current]{background:#07545a}
