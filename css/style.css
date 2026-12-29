@@ -96,3 +96,4 @@ h1{font-size:1.875rem}main{padding-block:24px 48px}.papan{padding-inline:16px}
 @media print{.pita,.titik,.tanggal,.acara{-webkit-print-color-adjust:exact;print-color-adjust:exact}.tanggal{min-height:80px}header,#pita,.aksi,.saring,#kabar{display:none!important}body{background:#fff}.minggu{grid-template-columns:repeat(var(--n),1fr)}main{padding:0}.lebar{max-width:none}@page{size:landscape;margin:12mm}}
 @media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
 .kode{font:600 2.25rem/1.2 "Barlow Condensed",sans-serif;letter-spacing:.06em;user-select:all}
+.surat{display:block;max-width:100%;max-height:60vh;margin:auto;border:1px solid var(--garis)}input[type=file]{padding:6px}
