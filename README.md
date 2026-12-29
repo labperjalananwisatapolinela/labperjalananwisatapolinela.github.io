@@ -9,14 +9,14 @@ Selama `js/config.js` masih kosong, website berjalan dalam **mode contoh** denga
 
 ## Siapa bisa apa
 
-| | Mahasiswa (tanpa akun) | Petugas | Kepala lab |
+| | Mahasiswa (tanpa akun) | Teknisi | Kepala lab |
 |---|---|---|---|
 | Lihat jadwal yang disetujui, stok barang, pemberitahuan kompensasi | Ya | Ya | Ya |
 | Cek kompensasi sendiri dengan NPM | Ya | Lewat daftar peserta | Lewat daftar peserta |
 | Mengajukan atau mengubah jadwal | | Ya, perlu disetujui | Ya, langsung tampil |
 | Mengajukan reservasi ruang dan mengecek statusnya dengan kode | Ya, mahasiswa aktif | | |
 | Menyetujui atau menolak reservasi ruang mahasiswa | | Ya | Ya |
-| Menyetujui atau menolak jadwal yang diajukan petugas | | | Ya |
+| Menyetujui atau menolak jadwal yang diajukan teknisi | | | Ya |
 | Menghapus jadwal yang sudah disetujui | | | Ya |
 | Mengajukan peminjaman barang dan mengecek statusnya dengan kode | Ya | | |
 | Menyetujui atau menolak peminjaman, menerima pengembalian | | Ya | |
@@ -28,7 +28,7 @@ Selama `js/config.js` masih kosong, website berjalan dalam **mode contoh** denga
 | Melihat identitas penilai dan saran | | | Ya |
 | Membuat pemberitahuan kompensasi dan daftar peserta | | Ya | Ya |
 
-Alur peminjaman: **diajukan** mahasiswa, **disetujui** petugas (stok berkurang) atau **ditolak** dengan alasan, lalu **dikembalikan** (stok bertambah). Pengajuan yang belum disetujui tidak mengurangi stok. Mahasiswa wajib mengunggah surat izin (JPG, PNG, atau PDF, maksimal 3 MB). Surat tersimpan tertutup di Supabase Storage (`surat-izin`) dan hanya bisa dibuka staf. Petugas juga bisa mencatat langsung untuk mahasiswa yang datang ke lab. Catatan yang sudah disetujui tidak bisa dihapus lewat website supaya riwayatnya utuh; bila salah catat, terima kembali dan tulis keterangannya.
+Alur peminjaman: **diajukan** mahasiswa, **disetujui** teknisi (stok berkurang) atau **ditolak** dengan alasan, lalu **dikembalikan** (stok bertambah). Pengajuan yang belum disetujui tidak mengurangi stok. Mahasiswa wajib mengunggah surat izin (JPG, PNG, atau PDF, maksimal 3 MB). Surat tersimpan tertutup di Supabase Storage (`surat-izin`) dan hanya bisa dibuka staf. Teknisi juga bisa mencatat langsung untuk mahasiswa yang datang ke lab. Catatan yang sudah disetujui tidak bisa dihapus lewat website supaya riwayatnya utuh; bila salah catat, terima kembali dan tulis keterangannya.
 
 Nama peminjam dan peserta kompensasi tidak pernah tampil untuk umum. Siapa pun yang mengetahui sebuah NPM dapat melihat tugas kompensasi NPM itu, tanpa nama.
 
@@ -40,7 +40,7 @@ Nama menu di Supabase dan GitHub bisa sedikit berbeda karena sering diperbarui.
 
 1. Daftar di https://supabase.com dan buat proyek baru dengan paket Free. Pilih wilayah Singapore. Simpan kata sandi databasenya.
 2. Buka **SQL Editor**, tempel seluruh isi `database/1-buat-tabel.sql`, lalu klik **Run**. Ulangi untuk `database/3-penilaian-layanan.sql`, `database/4-mahasiswa.sql`, `database/5-email-penilai.sql`, `database/6-reservasi-ruang.sql`, lalu `database/7-surat-izin.sql`.
-3. Buka **Authentication > Users > Add user > Create new user**. Buat 3 akun (1 kepala lab, 2 petugas) dan centang **Auto Confirm User**.
+3. Buka **Authentication > Users > Add user > Create new user**. Buat 3 akun (1 kepala lab, 2 teknisi) dan centang **Auto Confirm User**.
 4. Buka pengaturan **Authentication > Sign In / Providers**, lalu matikan **Allow new users to sign up** supaya orang lain tidak bisa mendaftar.
 5. Buka `database/2-daftarkan-staf.sql`, ganti email dan nama sesuai akun tadi, tempel di **SQL Editor**, lalu klik **Run**. Hasilnya harus menampilkan 3 orang.
 6. Salin dua hal ini:
@@ -65,7 +65,7 @@ Bila database tetap terjeda, buka dashboard Supabase dan klik **Resume project**
 ## Perawatan
 
 - **Mahasiswa baru tiap tahun:** buka menu Mahasiswa, klik **Impor dari Excel**, dan pilih daftar terbaru. Nonaktifkan angkatan yang sudah lulus. Jangan unggah daftar mahasiswa ke repositori publik ini.
-- **Petugas berganti:** buat akun baru di Authentication > Users, daftarkan dengan `2-daftarkan-staf.sql`, lalu hapus akun lama. Catatan lama tetap ada.
+- **Teknisi berganti:** buat akun baru di Authentication > Users, daftarkan dengan `2-daftarkan-staf.sql` (peran teknisi ditulis `petugas`), lalu hapus akun lama. Catatan lama tetap ada.
 - **Lupa kata sandi:** jalankan SQL ini di SQL Editor (ganti email dan sandinya):
   ```sql
   update auth.users set encrypted_password = extensions.crypt('SANDI-BARU', extensions.gen_salt('bf'))
