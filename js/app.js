@@ -79,7 +79,7 @@
 
   // ---------- Kerangka ----------
   async function menu() {
-    const m = [["beranda", "Hari ini"], ["jadwal", "Jadwal ruang"], ["inventaris", "Inventaris"], ["kompensasi", "Kompensasi"]];
+    const m = [["beranda", "Hari ini"], ["jadwal", "Jadwal ruang"], ["inventaris", "Inventaris & Peminjaman Alat Lab"], ["kompensasi", "Kompensasi"]];
     let n = 0, np = 0;
     if (petugas()) np = new Set((await D.ambil("pinjam", { sama: { status: "diajukan" } })).map((p) => p.kode)).size;
     if (saya) {
@@ -280,7 +280,7 @@
     async inventaris() {
       const b = await D.ambil("inventaris", { urut: ["nama"] }), G = perJenis(b);
       if (S.jenis && !G.some(([k]) => k === S.jenis)) S.jenis = "";
-      return h`<div class="judul"><div><h1>Inventaris</h1><p>${saya ? "Kelola data barang kedua lab." : "Ajukan peminjaman di sini, lalu ambil barang di lab setelah disetujui petugas."}</p></div>
+      return h`<div class="judul"><div><h1>Inventaris &amp; Peminjaman Alat Lab</h1><p>${saya ? "Kelola data barang kedua lab." : "Ajukan peminjaman di sini, lalu ambil barang di lab setelah disetujui petugas."}</p></div>
         <div class="aksi">${!kepala() && h`<button data-a="pinjam">${saya ? "Catat peminjaman" : "Ajukan peminjaman"}</button>`}${saya && h`<button class="dua" data-a="barang">Tambah barang</button>`}</div></div>
         ${!saya && h`<section class="daftar"><form class="cek" data-f="cek-pinjam"><label>Cek status dengan kode pengajuan<input name="kode" autocomplete="off" required minlength="8" maxlength="12"></label><button>Cek</button></form><div id="hasil-cek" aria-live="polite"></div></section>`}
         <div class="saring"><input type="search" data-u="cari" placeholder="Cari nama atau kode" aria-label="Cari barang" value="${S.cari}"><select data-u="lab" aria-label="Pilih lab"><option value="0">Semua lab</option>${opsiLab(S.lab)}</select>
@@ -502,7 +502,7 @@
           const kode = await D.ajukanPinjam(u, daftar);
           let gagal = false;
           try { await D.unggahSurat(kode, surat); } catch { gagal = true; }
-          setTimeout(() => buka("Pengajuan terkirim", h`<p>Kode pengajuan Anda:</p><p class="kode">${kode}</p><p>Catat kode ini. Pakai di halaman Inventaris untuk mengecek apakah petugas sudah menyetujui.</p>${gagal && h`<p class="salah">Pengajuan tersimpan, tetapi surat izinnya gagal terkirim.</p><p><button type="button" data-a="unggah" data-kode="${kode}">Unggah surat lagi</button></p>`}`), 0);
+          setTimeout(() => buka("Pengajuan terkirim", h`<p>Kode pengajuan Anda:</p><p class="kode">${kode}</p><p>Catat kode ini. Pakai di halaman Inventaris &amp; Peminjaman Alat Lab untuk mengecek apakah petugas sudah menyetujui.</p>${gagal && h`<p class="salah">Pengajuan tersimpan, tetapi surat izinnya gagal terkirim.</p><p><button type="button" data-a="unggah" data-kode="${kode}">Unggah surat lagi</button></p>`}`), 0);
           return "";
         }
         await D.tambah("pinjam", daftar.map((x) => ({ ...u, inventaris_id: x.id, jumlah: x.jumlah }))); return "Peminjaman tercatat dan stok sudah dikurangi."; }, { tombol: umum ? "Kirim pengajuan" : "Simpan" });
