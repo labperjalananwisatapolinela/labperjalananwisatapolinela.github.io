@@ -1,0 +1,28 @@
+# Mengunjungi database dua hari sekali supaya proyek Supabase gratis
+# tidak dijeda karena sepi, misalnya saat libur semester.
+name: Jaga database tetap aktif
+on:
+  schedule:
+    - cron: "17 22 */2 * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  kunjungi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kunjungi database
+        run: |
+          URL=$(sed -n 's/.*SUPABASE_URL: *"\([^"]*\)".*/\1/p' js/config.js)
+          KEY=$(sed -n 's/.*SUPABASE_KEY: *"\([^"]*\)".*/\1/p' js/config.js)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "config.js belum diisi"; exit 0; fi
+          for t in lab jadwal inventaris kompensasi; do
+            curl -fsS -o /dev/null "${URL%/}/rest/v1/$t?select=id&limit=5" -H "apikey: $KEY"
+          done
+          echo "Database aktif"
+      - name: Cegah jadwal otomatis dimatikan GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/jaga-aktif.yml/enable"
