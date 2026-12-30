@@ -188,7 +188,7 @@
     ["Front office area", "Lab Terpadu", "front-office", 1600, 1200],
     ["Marketing corner", "Lab Terpadu", "marketing-corner", 1200, 1600],
     ["Simulator bus", "Lab Terpadu", "simulator-bus", 1600, 1200],
-    ["Simulator bus 2", "Lab Terpadu", "simulator-bus-2", 1280, 720]
+    ["Simulator bus", "Lab Terpadu", "simulator-bus-2", 1280, 720]
   ];
   // Foto akun dicocokkan dari nama depan pengelola.
   const fotoAkun = () => PENGELOLA.find((p) => p[2] === saya?.nama.trim().split(/\s+/)[0].toLowerCase())?.[2];
