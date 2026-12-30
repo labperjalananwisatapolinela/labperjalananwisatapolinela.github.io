@@ -87,7 +87,7 @@
       n = new Set((await D.ambil("jadwal", { sama: { status: "menunggu", ...(kepala() ? {} : { asal: ["mahasiswa", "dosen"] }) } })).map((j) => j.seri)).size;
       m.push(["pengajuan", kepala() ? "Persetujuan" : "Pengajuan"], ["peminjaman", "Peminjaman"], ["penilaian", "Penilaian"], ["mahasiswa", "Mahasiswa"], ["akun", "Akun"]);
     } else m.push(["penilaian", "Penilaian"], ["masuk", "Masuk staf"]);
-    m.splice(4, 0, ["profil", "Profil Pengelola"]);
+    m.splice(4, 0, ["profil", "Profil Pengelola"], ["galeri", "Galeri"]);
     pasang($("#menu"), h`${m.map(([r, t]) => h`<a href="#/${r}" ${r === "masuk" && new Mentah('class="tombol-masuk"')} ${r === rute ? new Mentah('aria-current="page"') : ""}>${r === "akun" && fotoAkun() && h`<img class="foto-menu" src="img/akun-${fotoAkun()}.jpg" width="28" height="28" alt="">`}${t}${r === "pengajuan" && n > 0 && h`<span class="lencana">${n}</span>`}${r === "peminjaman" && np > 0 && h`<span class="lencana">${np}</span>`}</a>`)}`);
   }
   async function gambar() {
@@ -183,12 +183,23 @@
     ["Rudi Deswan, S.Tr.Pi.", "Teknisi", "rudi"],
     ["Shelly Yulindra Astri Ningtias, A.Md.Par.", "Teknisi", "shelly"]
   ];
+  const GALERI = [
+    ["Lab Tour & Travel", "Tampak depan", "tour-travel", 1274, 720],
+    ["Front office area", "Lab Terpadu", "front-office", 1600, 1200],
+    ["Marketing corner", "Lab Terpadu", "marketing-corner", 1200, 1600],
+    ["Simulator bus", "Lab Terpadu", "simulator-bus", 1600, 1200],
+    ["Simulator bus 2", "Lab Terpadu", "simulator-bus-2", 1280, 720]
+  ];
   // Foto akun dicocokkan dari nama depan pengelola.
   const fotoAkun = () => PENGELOLA.find((p) => p[2] === saya?.nama.trim().split(/\s+/)[0].toLowerCase())?.[2];
   const HAL = {
     async profil() {
       return h`<div class="judul"><div><h1>Profil Pengelola Lab</h1><p>Pengelola laboratorium D3 Perjalanan Wisata, Politeknik Negeri Lampung.</p></div></div>
         <ul class="pengelola">${PENGELOLA.map(([nama, jabatan, foto]) => h`<li><img src="img/pengelola-${foto}.jpg" width="800" height="1000" alt="Foto ${nama}"><div><h2>${nama}</h2><p>${jabatan}</p></div></li>`)}</ul>`;
+    },
+    async galeri() {
+      return h`<div class="judul"><div><h1>Galeri</h1><p>Fasilitas laboratorium D3 Perjalanan Wisata. Pilih foto untuk memperbesar.</p></div></div>
+        <ul class="galeri">${GALERI.map(([nama, ket, foto, l, t], i) => h`<li><button data-a="foto" data-id="${i}"><img src="img/galeri-${foto}.jpg" width="${l}" height="${t}" alt="" ${i > 1 && new Mentah('loading="lazy"')}><span><b>${nama}</b>${ket}</span></button></li>`)}</ul>`;
     },
     async penilaian() {
       if (!saya) return h`<div class="judul"><div><h1>Penilaian layanan lab</h1><p>Semester ${semester(hariIni())}. Tiap mahasiswa menilai satu kali untuk masing-masing lab.</p></div></div>
@@ -610,6 +621,10 @@
       simpanCsv(`peminjaman-lab-${hariIni()}.csv`, [kolom, ...isiCsv]);
     },
 
+    foto(id) {
+      const [nama, ket, foto, l, t] = GALERI[id];
+      buka(nama, h`<img class="foto-besar" src="img/galeri-${foto}.jpg" width="${l}" height="${t}" alt="${nama}, ${ket}">`, null, { besar: true });
+    },
     async "data-dosen"() {
       const n = await D.ambil("dosen", { urut: ["nama"] });
       buka("Data dosen", h`<p class="redup">Dosen aktif dapat memilih namanya saat mengajukan reservasi ruang.</p><p><button type="button" data-a="dosen">Tambah dosen</button></p>
