@@ -14,8 +14,8 @@ Selama `js/config.js` masih kosong, website berjalan dalam **mode contoh** denga
 | Lihat jadwal yang disetujui, stok barang, pemberitahuan kompensasi | Ya | Ya | Ya |
 | Cek kompensasi sendiri dengan NPM | Ya | Lewat daftar peserta | Lewat daftar peserta |
 | Mengajukan atau mengubah jadwal | | Ya, perlu disetujui | Ya, langsung tampil |
-| Mengajukan reservasi ruang dan mengecek statusnya dengan kode | Ya, mahasiswa aktif | | |
-| Menyetujui atau menolak reservasi ruang mahasiswa | | Ya | Ya |
+| Mengajukan reservasi ruang dan mengecek statusnya dengan kode | Ya, mahasiswa aktif dan dosen | | |
+| Menyetujui atau menolak reservasi ruang mahasiswa dan dosen | | Ya | Ya |
 | Menyetujui atau menolak jadwal yang diajukan teknisi | | | Ya |
 | Menghapus jadwal yang sudah disetujui | | | Ya |
 | Mengajukan peminjaman barang dan mengecek statusnya dengan kode | Ya | | |
@@ -39,7 +39,7 @@ Nama menu di Supabase dan GitHub bisa sedikit berbeda karena sering diperbarui.
 ### A. Database (Supabase)
 
 1. Daftar di https://supabase.com dan buat proyek baru dengan paket Free. Pilih wilayah Singapore. Simpan kata sandi databasenya.
-2. Buka **SQL Editor**, tempel seluruh isi `database/1-buat-tabel.sql`, lalu klik **Run**. Ulangi untuk `database/3-penilaian-layanan.sql`, `database/4-mahasiswa.sql`, `database/5-email-penilai.sql`, `database/6-reservasi-ruang.sql`, lalu `database/7-surat-izin.sql`.
+2. Buka **SQL Editor**, tempel seluruh isi `database/1-buat-tabel.sql`, lalu klik **Run**. Ulangi untuk `database/3-penilaian-layanan.sql`, `database/4-mahasiswa.sql`, `database/5-email-penilai.sql`, `database/6-reservasi-ruang.sql`, `database/7-surat-izin.sql`, lalu `database/8-reservasi-dosen.sql`.
 3. Buka **Authentication > Users > Add user > Create new user**. Buat 3 akun (1 kepala lab, 2 teknisi) dan centang **Auto Confirm User**.
 4. Buka pengaturan **Authentication > Sign In / Providers**, lalu matikan **Allow new users to sign up** supaya orang lain tidak bisa mendaftar.
 5. Buka `database/2-daftarkan-staf.sql`, ganti email dan nama sesuai akun tadi, tempel di **SQL Editor**, lalu klik **Run**. Hasilnya harus menampilkan 3 orang.
@@ -65,6 +65,7 @@ Bila database tetap terjeda, buka dashboard Supabase dan klik **Resume project**
 ## Perawatan
 
 - **Mahasiswa baru tiap tahun:** buka menu Mahasiswa, klik **Impor dari Excel**, dan pilih daftar terbaru. Nonaktifkan angkatan yang sudah lulus. Jangan unggah daftar mahasiswa ke repositori publik ini.
+- **Dosen bertambah atau berganti:** masuk sebagai staf, buka menu Mahasiswa, lalu tombol **Data dosen**.
 - **Teknisi berganti:** buat akun baru di Authentication > Users, daftarkan dengan `2-daftarkan-staf.sql` (peran teknisi ditulis `petugas`), lalu hapus akun lama. Catatan lama tetap ada.
 - **Lupa kata sandi:** jalankan SQL ini di SQL Editor (ganti email dan sandinya):
   ```sql
