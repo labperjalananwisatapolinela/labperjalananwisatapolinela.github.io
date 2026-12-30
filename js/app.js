@@ -331,7 +331,7 @@
       const grup = aju ? Object.values(p.reduce((o, x) => ((o[x.kode] = o[x.kode] || []).push(x), o), {})) : [];
       const cukup = (x) => B[x.inventaris_id] && tersedia(B[x.inventaris_id]) >= x.jumlah;
       return h`<div class="judul"><div><h1>${kepala() ? "Pantau peminjaman" : "Peminjaman barang"}</h1><p>${aju ? `${grup.length} pengajuan menunggu teknisi` : aktif ? h`${p.length} catatan belum kembali${telat > 0 && h`, <b class="bentrok">${telat} terlambat</b>`}` : "200 catatan terakhir yang selesai atau ditolak"}</p></div>
-        <div class="aksi">${petugas() && h`<button data-a="pinjam">Catat peminjaman</button>`}<button class="dua" data-a="unduh">Unduh data (CSV)</button><button class="dua" data-a="unduh-semua-surat">Unduh semua surat</button></div></div>
+        <div class="aksi">${petugas() && h`<button data-a="pinjam">Catat peminjaman</button>`}<button class="dua" data-a="unduh">Unduh data</button><button class="dua" data-a="unduh-semua-surat">Unduh semua surat</button></div></div>
         <div class="saring">${[["diajukan", "Pengajuan"], ["dipinjam", "Sedang dipinjam"], ["riwayat", "Riwayat"]].map(([n, j]) => h`<button class="dua" data-a="tab" data-n="${n}" aria-pressed="${S.tab === n}">${j}</button>`)}
           <input type="search" data-u="cari" placeholder="Cari peminjam, NPM, atau barang" aria-label="Cari peminjaman" value="${S.cari}"></div>
         ${aju ? h`<div class="daftar">${grup.map((g) => { const x = g[0], bisa = g.filter(cukup);
@@ -380,6 +380,19 @@
     // Tanda petik di depan mencegah isian dijalankan sebagai rumus oleh Excel.
     const sel = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     return new Blob(["\ufeff" + baris.map((r) => r.map(sel).join(";")).join("\r\n")], { type: "text/csv" });
+  }
+  const STATUS_PINJAM = { diajukan: "Menunggu persetujuan", dipinjam: "Sedang dipinjam", dikembalikan: "Dikembalikan", ditolak: "Ditolak" };
+  // Logo diubah ke JPEG berlatar putih agar bisa disisipkan ke PDF. Bila gagal, PDF tetap dibuat tanpa logo.
+  async function logoPdf() {
+    try {
+      return await Promise.all(["img/logo-polinela.png", "img/logo-perjalanan-wisata.png"].map(async (src) => {
+        const g = new Image(); g.src = src; await g.decode();
+        const c = document.createElement("canvas"); c.width = Math.round(160 * g.naturalWidth / g.naturalHeight); c.height = 160;
+        const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(g, 0, 0, c.width, c.height);
+        const b = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
+        return { isi: new Uint8Array(await b.arrayBuffer()), l: c.width, t: c.height };
+      }));
+    } catch { return []; }
   }
   function simpanBerkas(nama, blob) {
     const a = document.createElement("a");
@@ -614,12 +627,33 @@
       buka("Terima pengembalian", h`<p><b>${p.jumlah} × ${b.nama}</b> dari ${p.peminjam}</p><div class="dua-kolom"><label>Tanggal kembali<input type="date" name="tgl" required value="${hariIni()}"></label><label>Jumlah rusak berat/hilang<input type="number" name="rusak" min="0" max="${p.jumlah}" value="0" required></label></div><label>Catatan kondisi<small>Tulis di sini kalau hanya rusak ringan</small><textarea name="catatan"></textarea></label>`, async (f) => {
         await D.ubah("pinjam", id, { status: "dikembalikan", tgl_kembali: f.get("tgl"), jumlah_rusak: +f.get("rusak"), catatan_kembali: teks(f, "catatan") }); return "Barang diterima dan stok sudah diperbarui."; }, { tombol: "Terima barang" });
     },
-    async unduh() {
-      const [p, inv] = await Promise.all([D.ambil("pinjam", { urut: ["tgl_pinjam"] }), D.ambil("inventaris")]);
-      const B = Object.fromEntries(inv.map((x) => [x.id, x]));
-      const kolom = ["Kode", "Barang", "Lab", "Jumlah", "Peminjam", "NPM", "Kelas", "Nomor HP", "Keperluan", "Tanggal pinjam", "Batas kembali", "Status", "Tanggal kembali", "Rusak berat/hilang", "Catatan", "Alasan ditolak", "Diputuskan oleh", "Diterima oleh", "Kode pengajuan"];
-      const isiCsv = p.map((x) => { const b = B[x.inventaris_id] || {}; return [b.kode, b.nama, namaLab(b.lab_id), x.jumlah, x.peminjam, x.npm, x.kelas, x.kontak, x.keperluan, x.tgl_pinjam, x.batas, x.status, x.tgl_kembali, x.jumlah_rusak, x.catatan_kembali, x.alasan_tolak, x.dicatat_oleh && namaStaf(x.dicatat_oleh), x.diterima_oleh && namaStaf(x.diterima_oleh), x.kode]; });
-      simpanCsv(`peminjaman-lab-${hariIni()}.csv`, [kolom, ...isiCsv]);
+    unduh() {
+      const f = buka("Unduh data peminjaman", h`<fieldset><legend>Format</legend><div class="pilihan berdua"><label><input type="radio" name="format" value="xlsx" checked><span>Excel</span></label><label><input type="radio" name="format" value="pdf"><span>PDF</span></label></div></fieldset>
+        <label>Status<select name="status"><option value="">Semua status</option>${Object.entries(STATUS_PINJAM).map(([k, v]) => h`<option value="${k}">${v}</option>`)}</select></label>
+        <div class="dua-kolom"><label>Tanggal pinjam dari<input type="date" name="dari"></label><label>Sampai<input type="date" name="sampai"></label></div>
+        <p class="redup">Kosongkan tanggal untuk mengunduh semua data. PDF berisi ringkasan siap cetak, sedangkan Excel berisi semua kolom.</p>`, async (d) => {
+        const dari = d.get("dari"), sampai = d.get("sampai"), status = d.get("status"), pdf = d.get("format") === "pdf";
+        if (dari && sampai && sampai < dari) throw new Error("Tanggal akhir tidak boleh sebelum tanggal awal.");
+        const [p, inv] = await Promise.all([D.ambil("pinjam", { ...(dari && { dari }), ...(sampai && { sampai }), kolomTanggal: "tgl_pinjam", ...(status && { sama: { status } }), urut: ["tgl_pinjam"] }), D.ambil("inventaris")]);
+        if (!p.length) throw new Error("Tidak ada data peminjaman dengan pilihan ini.");
+        const B = Object.fromEntries(inv.map((x) => [x.id, x])), t = hariIni(), staf = (i) => (i ? namaStaf(i) : "");
+        const rentangTgl = dari && sampai ? `${tglPendek(dari)} sampai ${tglPendek(sampai)}` : dari ? `Sejak ${tglPendek(dari)}` : sampai ? `Sampai ${tglPendek(sampai)}` : "Semua tanggal";
+        const umum = { judul: "Data Peminjaman Alat Lab Perjalanan Wisata", keterangan: `Politeknik Negeri Lampung. ${rentangTgl}. ${status ? STATUS_PINJAM[status] : "Semua status"}. ${p.length} catatan.` };
+        const nama = `peminjaman-lab-${t}.${pdf ? "pdf" : "xlsx"}`;
+        const st = (x) => STATUS_PINJAM[x.status] + (x.status === "dipinjam" && x.batas < t ? " (terlambat)" : "");
+        if (pdf) {
+          const kolom = [["No", 24, 1], ["Tanggal pinjam", 58], ["Batas kembali", 58], ["Barang", 130], ["Jumlah", 46, 1], ["Peminjam", 140], ["Keperluan", 110], ["Status", 62], ["Pengembalian dan catatan", 120], ["Diputuskan oleh", 90]].map(([judul, lebar, kanan]) => ({ judul, lebar, kanan }));
+          const baris = p.map((x, i) => { const b = B[x.inventaris_id] || {}; return [i + 1, tglPendek(x.tgl_pinjam), tglPendek(x.batas), `${b.nama || ""}\n${b.kode || ""}`, x.jumlah, [x.peminjam, [x.npm, x.kelas].filter(Boolean).join(", "), x.kontak].filter(Boolean).join("\n"), x.keperluan, st(x),
+            [x.tgl_kembali && "Kembali " + tglPendek(x.tgl_kembali), x.jumlah_rusak > 0 && x.jumlah_rusak + " rusak berat/hilang", x.catatan_kembali, x.alasan_tolak && "Alasan: " + x.alasan_tolak].filter(Boolean).join("\n"), staf(x.dicatat_oleh)]; });
+          simpanBerkas(nama, window.buatPdf({ ...umum, kolom, baris, kaki: `Diunduh ${tglPendek(t)} oleh ${saya.nama}`, logo: await logoPdf() }));
+        } else {
+          const kolom = [["No", 6, "angka"], ["Kode pengajuan", 15], ["Tanggal pinjam", 13, "tanggal"], ["Batas kembali", 13, "tanggal"], ["Status", 22], ["Kode barang", 13], ["Barang", 28], ["Lab", 24], ["Jumlah", 9, "angka"], ["Peminjam", 26], ["NPM", 13], ["Kelas", 12], ["Nomor HP", 16], ["Keperluan", 30], ["Tanggal kembali", 13, "tanggal"], ["Rusak berat/hilang", 12, "angka"], ["Catatan", 28], ["Alasan ditolak", 28], ["Diputuskan oleh", 30], ["Diterima oleh", 30]].map(([judul, lebar, jenis]) => ({ judul, lebar, jenis }));
+          const baris = p.map((x, i) => { const b = B[x.inventaris_id] || {}; return [i + 1, x.kode, x.tgl_pinjam, x.batas, st(x), b.kode, b.nama, namaLab(b.lab_id), x.jumlah, x.peminjam, x.npm, x.kelas, x.kontak, x.keperluan, x.tgl_kembali, x.jumlah_rusak, x.catatan_kembali, x.alasan_tolak, staf(x.dicatat_oleh), staf(x.diterima_oleh)]; });
+          simpanBerkas(nama, window.buatXlsx({ ...umum, lembar: "Peminjaman", kolom, baris }));
+        }
+        return `${p.length} catatan diunduh.`;
+      }, { tombol: "Unduh" });
+      return f;
     },
 
     foto(id) {
