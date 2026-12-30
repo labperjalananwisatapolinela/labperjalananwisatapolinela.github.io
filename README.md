@@ -20,7 +20,7 @@ Selama `js/config.js` masih kosong, website berjalan dalam **mode contoh** denga
 | Menghapus jadwal yang sudah disetujui | | | Ya |
 | Mengajukan peminjaman barang dan mengecek statusnya dengan kode | Ya | | |
 | Menyetujui atau menolak peminjaman, menerima pengembalian | | Ya | |
-| Memantau semua peminjaman dan mengunduh CSV | | Ya | Ya |
+| Memantau semua peminjaman dan mengunduh datanya (Excel atau PDF) | | Ya | Ya |
 | Mengelola data barang | | Ya | Ya |
 | Menilai layanan lab dengan NPM, nama, dan email | Ya | | |
 | Mengelola dan mengimpor data mahasiswa | | Ya | Ya |
@@ -72,5 +72,5 @@ Bila database tetap terjeda, buka dashboard Supabase dan klik **Resume project**
   update auth.users set encrypted_password = extensions.crypt('SANDI-BARU', extensions.gen_salt('bf'))
   where email = 'petugas1@contoh.ac.id';
   ```
-- **Cadangan data:** paket gratis tidak menyertakan cadangan harian. Unduh CSV peminjaman secara berkala dari halaman Peminjaman; tabel lain bisa diekspor dari Table Editor Supabase.
+- **Cadangan data:** paket gratis tidak menyertakan cadangan harian. Unduh data peminjaman (Excel) secara berkala dari halaman Peminjaman; tabel lain bisa diekspor dari Table Editor Supabase.
 - **Ganti nama lab:** ubah di Supabase, **Table Editor > lab**.
