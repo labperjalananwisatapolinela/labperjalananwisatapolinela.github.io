@@ -186,6 +186,7 @@
   const GALERI = [
     ["Lab Tour & Travel", "Tampak depan", "tour-travel", 1274, 720],
     ["Front office area", "Lab Terpadu", "front-office", 1600, 1200],
+    ["Area simulasi rapat", "Lab Terpadu", "simulasi-rapat", 1200, 1140],
     ["Marketing corner", "Lab Terpadu", "marketing-corner", 1200, 1600],
     ["Simulator bus", "Lab Terpadu", "simulator-bus", 1600, 1200],
     ["Simulator bus", "Lab Terpadu", "simulator-bus-2", 1280, 720]
