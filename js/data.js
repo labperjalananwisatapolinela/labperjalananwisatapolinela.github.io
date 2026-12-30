@@ -77,7 +77,9 @@
       async tautanSurat(kode) { return cek(await sb.storage.from("surat-izin").createSignedUrl(kode, 600)).signedUrl; },
       async cekPinjam(kode) { return cek(await sb.rpc("cek_pinjam", { p_kode: kode })); },
       async ajukanRuang(u) {
-        return cek(await sb.rpc("ajukan_ruang", { p_npm: u.npm, p_nama: u.nama, p_email: u.email, p_kontak: u.kontak, p_lab: u.lab_id, p_tanggal: u.tanggal, p_mulai: u.mulai, p_selesai: u.selesai, p_kegiatan: u.kegiatan, p_pengampu: u.pengampu }));
+        const jw = { p_email: u.email, p_kontak: u.kontak, p_lab: u.lab_id, p_tanggal: u.tanggal, p_mulai: u.mulai, p_selesai: u.selesai, p_kegiatan: u.kegiatan };
+        if (u.dosen) return cek(await sb.rpc("ajukan_ruang_dosen", { ...jw, p_dosen: u.dosen_id, p_kelas: u.kelas }));
+        return cek(await sb.rpc("ajukan_ruang", { ...jw, p_npm: u.npm, p_nama: u.nama, p_pengampu: u.pengampu }));
       },
       async cekRuang(kode) { return cek(await sb.rpc("cek_ruang", { p_kode: kode })); },
       async beriPenilaian(n) {
@@ -131,6 +133,7 @@
         j(3, 2, "09:00", "11:00", "Pelatihan MC", "PW 1A", "", "ditolak"),
         { ...j(3, 1, "13:00", "15:00", "Latihan presentasi kelompok", "Angkatan 2026 kelas A", "Dosen B", "menunggu"), id: 900, asal: "mahasiswa", diajukan_oleh: null },
       ],
+      dosen: [{ id: 1, nama: "Dosen A", aktif: true }, { id: 2, nama: "Dosen B", aktif: true }],
       reservasi: [{ id: 1, jadwal_id: 900, kode: "RUANG001", mahasiswa_id: 1, email: "contoh1@email.com", kontak: "0812xxxx", diajukan_pada: h + "T01:00:00Z" }],
       inventaris: [
         { id: 1, kode: "TT-001", nama: "Headset pemandu wisata", lab_id: 1, kategori: "Elektronik", jumlah: 20, rusak: 1, dipinjam: 6, keterangan: "" },
@@ -176,7 +179,7 @@
     const tersisa = (b) => b.jumlah - b.rusak - b.dipinjam;
     const barang = (i) => T.inventaris.find((b) => b.id === i);
     const periksaJadwal = (b, lama) => {
-      const putus = lama && lama.asal === "mahasiswa" && lama.status === "menunggu" && ["lab_id", "tanggal", "mulai", "selesai", "kegiatan", "kelas", "pengampu"].every((k) => b[k] === lama[k]);
+      const putus = lama && ["mahasiswa", "dosen"].includes(lama.asal) && lama.status === "menunggu" && ["lab_id", "tanggal", "mulai", "selesai", "kegiatan", "kelas", "pengampu"].every((k) => b[k] === lama[k]);
       if (staf.peran !== "kepala" && !putus) Object.assign(b, { status: "menunggu", catatan_kepala: "" });
       if (b.status === "disetujui" && T.jadwal.some((x) => x !== lama && x.status === "disetujui" && x.lab_id === b.lab_id &&
         x.tanggal === b.tanggal && x.mulai < b.selesai && b.mulai < x.selesai)) throw new Error("jadwal_bentrok");
@@ -205,6 +208,7 @@
       async tambah(tabel, baris) {
         const baru = baris.map((b) => ({ ...b, id: id() }));
         if (tabel === "jadwal") baru.forEach((b) => { b.diajukan_oleh = staf.id; b.status = b.status || "menunggu"; b.catatan_kepala = ""; b.asal = "staf"; periksaJadwal(b); });
+        if (tabel === "dosen" && T.dosen.some((x) => x.nama === baru[0].nama)) throw new Error("dosen_nama_key");
         if (tabel === "mahasiswa" && T.mahasiswa.some((x) => x.npm === baru[0].npm)) throw new Error("mahasiswa_npm_key");
         if (tabel === "inventaris") baru.forEach((b) => {
           b.dipinjam = 0;
@@ -288,10 +292,10 @@
       },
       async aktifkanAngkatan(angkatan, aktif) { T.mahasiswa.forEach((m) => { if (m.angkatan === angkatan) m.aktif = aktif; }); },
       async ajukanRuang(u) {
-        const m = cocok(u.npm, u.nama), kode = Math.random().toString(16).slice(2, 10).toUpperCase().padEnd(8, "0"), i = id();
+        const m = u.dosen ? null : cocok(u.npm, u.nama), kode = Math.random().toString(16).slice(2, 10).toUpperCase().padEnd(8, "0"), i = id();
         if (T.jadwal.some((x) => x.status === "disetujui" && x.lab_id === u.lab_id && x.tanggal === u.tanggal && x.mulai < u.selesai && u.mulai < x.selesai)) throw new Error("Lab sudah terpakai pada jam itu. Lihat jadwal, lalu pilih jam atau lab lain.");
-        T.jadwal.push({ id: i, seri: "r" + i, lab_id: u.lab_id, tanggal: u.tanggal, mulai: u.mulai, selesai: u.selesai, kegiatan: u.kegiatan, kelas: `Angkatan ${m.angkatan} kelas ${m.kelas}`, pengampu: u.pengampu, status: "menunggu", catatan_kepala: "", diajukan_oleh: null, asal: "mahasiswa" });
-        T.reservasi.push({ id: id(), jadwal_id: i, kode, mahasiswa_id: m.id, email: u.email, kontak: u.kontak, diajukan_pada: new Date().toISOString() });
+        T.jadwal.push({ id: i, seri: "r" + i, lab_id: u.lab_id, tanggal: u.tanggal, mulai: u.mulai, selesai: u.selesai, kegiatan: u.kegiatan, kelas: m ? `Angkatan ${m.angkatan} kelas ${m.kelas}` : u.kelas, pengampu: m ? u.pengampu : T.dosen.find((x) => x.id === u.dosen_id).nama, status: "menunggu", catatan_kepala: "", diajukan_oleh: null, asal: m ? "mahasiswa" : "dosen" });
+        T.reservasi.push({ id: id(), jadwal_id: i, kode, ...(m ? { mahasiswa_id: m.id } : { mahasiswa_id: null, dosen_id: u.dosen_id }), email: u.email, kontak: u.kontak, diajukan_pada: new Date().toISOString() });
         return kode;
       },
       async cekRuang(kode) {
